@@ -42,6 +42,7 @@ class HomeRepository(
     }
 
     fun connect() = mqtt.connect()
+    fun reconnect() = mqtt.reconnect()
     fun disconnect() = mqtt.disconnect()
 
     fun send(target: LightTarget, command: LightCommand) {

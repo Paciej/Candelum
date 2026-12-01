@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import mp.android.candelum.CandelumApp
 import mp.android.candelum.home.HomeRepository
 import mp.android.candelum.home.Room
@@ -20,10 +21,16 @@ import mp.android.candelum.home.toTarget
 import mp.android.candelum.light.Light
 import mp.android.candelum.light.LightCommand
 import mp.android.candelum.light.LightTarget
+import mp.android.candelum.mqtt.MqttSettings
+import mp.android.candelum.settings.SettingsRepository
 
-class AppViewModel(private val home: HomeRepository) : ViewModel() {
+class AppViewModel(
+    private val home: HomeRepository,
+    private val settings: SettingsRepository
+) : ViewModel() {
     private val requested = MutableStateFlow<Scope>(Scope.Home)
 
+    val mqttSettings = settings.mqtt
     val connection = home.connectionStatus
     val overview = home.overview
     val lights = home.lights
@@ -58,6 +65,13 @@ class AppViewModel(private val home: HomeRepository) : ViewModel() {
 
     fun connect() = home.connect()
     fun disconnect() = home.disconnect()
+
+    fun saveBroker(newSettings: MqttSettings) {
+        viewModelScope.launch {
+            settings.saveMqtt(newSettings)
+            home.reconnect()
+        }
+    }
     fun send(target: LightTarget, command: LightCommand) = home.send(target, command)
     fun sendToScope(command: LightCommand) = home.send(selected.value.toTarget(), command)
     fun assignLight(lightId: String, roomId: String?): Boolean = home.assignLight(lightId, roomId)
@@ -70,7 +84,7 @@ class AppViewModel(private val home: HomeRepository) : ViewModel() {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as CandelumApp
-                AppViewModel(app.container.home)
+                AppViewModel(app.container.home, app.container.settings)
             }
         }
     }

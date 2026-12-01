@@ -14,7 +14,7 @@ class CandelumApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer()
-        container.home.connect()
+        container = AppContainer(this)
+        if (container.settings.mqtt.value.isConfigured) container.home.connect()
     }
 }
