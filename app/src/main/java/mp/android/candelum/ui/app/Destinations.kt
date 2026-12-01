@@ -15,4 +15,6 @@ enum class MainTab(val route: String, val label: String, val icon: ImageVector) 
 object Routes {
     const val SETTINGS = "settings"
     const val MANAGE_ROOMS = "manage_rooms"
+    const val LIGHT= "light/{id}"
+    fun light(id: String) = "light/$id"
 }

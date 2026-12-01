@@ -26,6 +26,7 @@ class AppViewModel(private val home: HomeRepository) : ViewModel() {
 
     val connection = home.connectionStatus
     val overview = home.overview
+    val lights = home.lights
 
     val names: StateFlow<Map<String, String>> = home.layout
         .map { layout -> layout.devices.associate { it.id to it.name } }

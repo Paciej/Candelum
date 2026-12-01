@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -26,7 +27,8 @@ import mp.android.candelum.ui.lights.displayName
 fun HomeOverviewScreen(
     overview: HomeOverview,
     names: Map<String, String>,
-    onToggleLight: (Light) -> Unit,
+    onOpenLight: (Light) -> Unit,
+    onLightPower: (Light, Boolean) -> Unit,
     onAssign: (Light) -> Unit,
     onHomePower: (Boolean) -> Unit,
     onManageRooms: () -> Unit,
@@ -72,8 +74,10 @@ fun HomeOverviewScreen(
                                 LightTile(
                                     light = light,
                                     label = displayName(light.id, names),
-                                    onClick = { onToggleLight(light) },
+                                    onClick = { onOpenLight(light) },
                                     onLongClick = { onAssign(light) },
+                                    onPowerChange = { onLightPower(light, it)},
+                                    modifier = Modifier.width(140.dp)
                                 )
                             }
                         }
@@ -92,8 +96,10 @@ fun HomeOverviewScreen(
                                 LightTile(
                                     light = light,
                                     label = displayName(light.id, names),
-                                    onClick = { onToggleLight(light) },
+                                    onClick = { onOpenLight(light) },
                                     onLongClick = { onAssign(light) },
+                                    onPowerChange = { onLightPower(light, it)},
+                                    modifier = Modifier.width(140.dp)
                                 )
                                 OutlinedButton(onClick = { onAssign(light) }) { Text("Assign") }
                             }
