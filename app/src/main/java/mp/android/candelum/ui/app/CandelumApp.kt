@@ -16,16 +16,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import mp.android.candelum.home.Scope
 import mp.android.candelum.light.Light
 import mp.android.candelum.light.LightCommand
 import mp.android.candelum.light.LightTarget
 import mp.android.candelum.ui.home.AssignRoomSheet
 import mp.android.candelum.ui.home.HomeOverviewScreen
+import mp.android.candelum.ui.home.RoomScreen
+import mp.android.candelum.ui.lights.LightDetailScreen
 import mp.android.candelum.ui.lights.LightsScreen
 import mp.android.candelum.ui.lights.displayName
 
@@ -43,6 +47,7 @@ fun CandelumApp(viewModel: AppViewModel) {
     val title by viewModel.title.collectAsState()
     val overview by viewModel.overview.collectAsState()
     val names by viewModel.names.collectAsState()
+    val allLights by viewModel.lights.collectAsState()
     var assigning by remember { mutableStateOf<Light?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var showSelector by remember { mutableStateOf(false) }
@@ -76,27 +81,43 @@ fun CandelumApp(viewModel: AppViewModel) {
             modifier = Modifier.padding(padding),
         ) {
             composable(MainTab.Control.route) {
+                val onOpen = { light: Light -> navController.navigate(Routes.light(light.id)) }
+                val onPower = { light: Light, on: Boolean ->
+                    viewModel.send(LightTarget.Device(light.id), LightCommand.Power(on))
+                }
                 if (selected == Scope.Home) {
                     HomeOverviewScreen(
                         overview = overview,
                         names = names,
-                        onToggleLight = { light ->
-                            viewModel.send(LightTarget.Device(light.id), LightCommand.Power(light.power == true))
-                        },
+                        onOpenLight = onOpen,
+                        onLightPower = onPower,
                         onAssign = { assigning = it },
                         onHomePower = { on -> viewModel.sendToScope(LightCommand.Power(on)) },
                         onManageRooms = { navController.navigate(Routes.MANAGE_ROOMS) },
                     )
                 } else {
-                    // Temporary: room screen with tiles comes with the light detail screen.
-                    LightsScreen(
-                        connection = connection,
+                    RoomScreen(
                         lights = lights,
-                        onConnect = viewModel::connect,
-                        onDisconnect = viewModel::disconnect,
-                        onCommand = viewModel::send,
+                        names = names,
+                        onOpenLight = onOpen,
+                        onLightPower = onPower,
+                        onAssign = { assigning = it },
+                        onRoomPower = { on -> viewModel.sendToScope(LightCommand.Power(on)) },
+                        onRoomBrightness = { value -> viewModel.sendToScope(LightCommand.Brightness(value)) },
                     )
                 }
+            }
+            composable(
+                Routes.LIGHT,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                LightDetailScreen(
+                    light = allLights[id],
+                    label = displayName(id, names),
+                    onBack = { navController.popBackStack() },
+                    onCommand = viewModel::send,
+                )
             }
             composable(MainTab.Modes.route) { PlaceholderScreen("Modes") }
             composable(MainTab.Automations.route) { PlaceholderScreen("Automations") }
