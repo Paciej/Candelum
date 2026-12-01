@@ -6,11 +6,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val localProps = Properties().apply {
-    val f = rootProject.file("local.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
-
 android {
     namespace = "mp.android.candelum"
     compileSdk {
@@ -24,11 +19,6 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        buildConfigField("String", "MQTT_HOST", "\"${localProps.getProperty("mqtt.host", "")}\"")
-        buildConfigField("int", "MQTT_PORT", localProps.getProperty("mqtt.port", "1883"))
-        buildConfigField("String", "MQTT_USER", "\"${localProps.getProperty("mqtt.user", "")}\"")
-        buildConfigField("String", "MQTT_PASSWORD", "\"${localProps.getProperty("mqtt.password", "")}\"")
     }
 
     buildTypes {
@@ -60,6 +50,7 @@ android {
 dependencies {
     implementation("androidx.navigation:navigation-compose:2.9.0")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.datastore:datastore-preferences-android:1.1.7")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

@@ -34,6 +34,7 @@ import mp.android.candelum.ui.lights.LightDetailScreen
 import mp.android.candelum.ui.lights.LightsScreen
 import mp.android.candelum.ui.lights.displayName
 import mp.android.candelum.ui.modes.ModesScreen
+import mp.android.candelum.ui.settings.SettingsScreen
 
 @Composable
 fun CandelumApp(viewModel: AppViewModel) {
@@ -131,12 +132,14 @@ fun CandelumApp(viewModel: AppViewModel) {
             }
             composable(MainTab.Automations.route) { PlaceholderScreen("Automations") }
             composable(Routes.SETTINGS) {
-                Column {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                    PlaceholderScreen("Settings")
-                }
+                val mqttSettings by viewModel.mqttSettings.collectAsState()
+                SettingsScreen(
+                    current = mqttSettings,
+                    connection = connection,
+                    onSave = viewModel::saveBroker,
+                    onDisconnect = viewModel::disconnect,
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(Routes.MANAGE_ROOMS) {
                 ManageRoomsScreen(
