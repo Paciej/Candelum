@@ -19,6 +19,8 @@ object CandelumTopics {
         LightTarget.All -> "$ROOT/group/$GROUP_ALL/cmd/$suffix"
     }
 
+    fun roomConfig(deviceId: String): String = "$ROOT/$deviceId/config/room"
+
     fun parse(topic: String): ParsedTopic? {
         val parts = topic.split("/")
         if (parts.size < 3 || parts[0] != ROOT) return null

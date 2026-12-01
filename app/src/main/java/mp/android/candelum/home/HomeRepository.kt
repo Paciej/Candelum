@@ -17,6 +17,7 @@ import mp.android.candelum.mqtt.ConnectionStatus
 import mp.android.candelum.mqtt.IncomingMessage
 import mp.android.candelum.mqtt.MqttConnection
 import mp.android.candelum.mqtt.CandelumProtocol
+import mp.android.candelum.mqtt.CandelumTopics
 import mp.android.candelum.mqtt.DeviceEvent
 import java.util.UUID
 
@@ -44,17 +45,8 @@ class HomeRepository(
     fun disconnect() = mqtt.disconnect()
 
     fun send(target: LightTarget, command: LightCommand) {
-        val ids: List<String> = when (target) {
-            is LightTarget.Device -> listOf(target.id)
-            is LightTarget.Room -> _layout.value.devices
-                .filter { it.roomId == target.roomId }
-                .map { it.id }
-            LightTarget.All -> _lights.value.keys.toList()
-        }
-        ids.forEach { id ->
-            val message = CandelumProtocol.encode(LightTarget.Device(id), command)
-            mqtt.publish(message.topic, message.payload)
-        }
+        val message = CandelumProtocol.encode(target, command)
+        mqtt.publish(message.topic, message.payload)
     }
 
     fun createRoom(name: String): String? {
@@ -65,10 +57,21 @@ class HomeRepository(
     fun renameRoom(roomId: String, name: String) =
         editLayout { it.renameRoom(roomId, name.trim()) }
 
-    fun deleteRoom(roomId: String) = editLayout { it.removeRoom(roomId) }
+    fun deleteRoom(roomId: String): Boolean {
+        val members = _layout.value.devices.filter { it.roomId == roomId }.map { it.id }
+        val ok = editLayout { it.removeRoom(roomId) }
+        if (ok) members.forEach { publishRoomConfig(it, null) }
+        return ok
+    }
 
-    fun assignLight(lightId: String, roomId: String?) =
-        editLayout { it.assignDevice(lightId, roomId) }
+    fun assignLight(lightId: String, roomId: String?): Boolean {
+        val ok = editLayout { it.assignDevice(lightId, roomId) }
+        if (ok) publishRoomConfig(lightId, roomId)
+        return ok
+    }
+
+    fun publishRoomConfig(lightId: String, roomId: String?) =
+        mqtt.publish(CandelumTopics.roomConfig(lightId), roomId.orEmpty())
 
     private fun editLayout(change: (HomeLayout) -> HomeLayout): Boolean {
         if (mqtt.status.value != ConnectionStatus.Connected) return false
