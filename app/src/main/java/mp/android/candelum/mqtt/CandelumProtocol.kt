@@ -3,6 +3,7 @@ package mp.android.candelum.mqtt
 import mp.android.candelum.light.LightCapabilities
 import mp.android.candelum.light.LightCommand
 import mp.android.candelum.light.LightTarget
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -29,7 +30,7 @@ object CandelumProtocol {
             is LightCommand.Power -> "power" to if (command.on) "ON" else "OFF"
             is LightCommand.Color -> "color" to command.color.toPayload()
             is LightCommand.Brightness -> "brightness" to command.value.toString()
-            is LightCommand.Mode -> "mode" to command.name
+            is LightCommand.Mode -> "mode" to encodeMode(command)
             LightCommand.Identify -> "identify" to "ON"
         }
         return OutgoingMessage(CandelumTopics.command(target, suffix), payload)
@@ -45,6 +46,15 @@ object CandelumProtocol {
                 if (parsed.isMessage) DeviceEvent.StatusMessage(parsed.deviceId, parsed.field, text)
                 else DeviceEvent.Status(parsed.deviceId, parsed.field, text)
         }
+    }
+
+    private fun encodeMode(command: LightCommand.Mode): String {
+        if (command.period == null && command.color == null) return command.name
+        return JSONObject().apply {
+            put("mode", command.name)
+            command.period?.let { put("period", it) }
+            command .color?.let { put("color", JSONArray(listOf(it.r, it.g, it.b))) }
+        }.toString()
     }
 
     private fun parseInfo(deviceId: String, payload: String): DeviceEvent.Info? = try {

@@ -23,6 +23,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import mp.android.candelum.home.Scope
+import mp.android.candelum.home.toTarget
 import mp.android.candelum.light.Light
 import mp.android.candelum.light.LightCommand
 import mp.android.candelum.light.LightTarget
@@ -32,6 +33,7 @@ import mp.android.candelum.ui.home.RoomScreen
 import mp.android.candelum.ui.lights.LightDetailScreen
 import mp.android.candelum.ui.lights.LightsScreen
 import mp.android.candelum.ui.lights.displayName
+import mp.android.candelum.ui.modes.ModesScreen
 
 @Composable
 fun CandelumApp(viewModel: AppViewModel) {
@@ -119,7 +121,14 @@ fun CandelumApp(viewModel: AppViewModel) {
                     onCommand = viewModel::send,
                 )
             }
-            composable(MainTab.Modes.route) { PlaceholderScreen("Modes") }
+            composable(MainTab.Modes.route) {
+                ModesScreen(
+                    scopeTitle = title,
+                    target = selected.toTarget(),
+                    lights = lights,
+                    onCommand = viewModel::send
+                )
+            }
             composable(MainTab.Automations.route) { PlaceholderScreen("Automations") }
             composable(Routes.SETTINGS) {
                 Column {
