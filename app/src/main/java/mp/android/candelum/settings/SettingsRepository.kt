@@ -1,7 +1,6 @@
 package mp.android.candelum.settings
 
 import android.content.Context
-import androidx.compose.material3.contentColorFor
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -11,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import mp.android.candelum.hub.HubEndpoint
 import mp.android.candelum.mqtt.MqttSettings
 
 private val Context.store by preferencesDataStore("candelum_settings")
@@ -20,7 +20,11 @@ class SettingsRepository(private val context: Context) {
     private val portKey = intPreferencesKey("mqtt_port")
     private val userKey = stringPreferencesKey("mqtt_user")
     private val passKey = stringPreferencesKey("mqtt_password")
+    private val hubHostKey = stringPreferencesKey("hub_host")
+    private val hubPortKey = intPreferencesKey("hub_api_key")
 
+    private val _hub = MutableStateFlow(runBlocking(Dispatchers.IO) { readHub() })
+    val hub: StateFlow<HubEndpoint?> = _hub
     private val _mqtt = MutableStateFlow(runBlocking(Dispatchers.IO) { read() })
     val mqtt: StateFlow<MqttSettings> = _mqtt
 
@@ -32,6 +36,25 @@ class SettingsRepository(private val context: Context) {
             username = p[userKey].orEmpty(),
             password = p[passKey].orEmpty(),
         )
+    }
+
+    private suspend fun readHub(): HubEndpoint? {
+        val p = context.store.data.first()
+        val host = p[hubHostKey] ?: return null
+        return HubEndpoint(host, p[hubPortKey] ?: 8080)
+    }
+
+    suspend fun savePairing(mqtt: MqttSettings, hub: HubEndpoint) {
+        context.store.edit {
+            it[hostKey] = mqtt.host
+            it[portKey] = mqtt.port
+            it[userKey] = mqtt.username
+            it[passKey] = mqtt.password
+            it[hubHostKey] = hub.host
+            it[hubPortKey] = hub.apiPort
+        }
+        _mqtt.value = mqtt
+        _hub.value = hub
     }
 
     suspend fun saveMqtt(settings: MqttSettings) {

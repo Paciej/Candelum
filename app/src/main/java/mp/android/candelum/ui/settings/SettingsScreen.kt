@@ -21,6 +21,7 @@ fun SettingsScreen(
     current: MqttSettings,
     connection: ConnectionStatus,
     onSave: (MqttSettings) -> Unit,
+    onPair: () -> Unit,
     onDisconnect: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -43,6 +44,8 @@ fun SettingsScreen(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Button(onClick = onPair) { Text("Pair with a hub") }
+            Text("Or enter the broker details manually:", style = MaterialTheme.typography.bodySmall)
             Text("MQTT broker", style = MaterialTheme.typography.titleMedium)
             Text("Status: $connection", style = MaterialTheme.typography.bodyMedium)
             OutlinedTextField(
