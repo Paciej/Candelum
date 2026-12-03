@@ -9,12 +9,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -34,6 +36,8 @@ import mp.android.candelum.ui.lights.LightDetailScreen
 import mp.android.candelum.ui.lights.LightsScreen
 import mp.android.candelum.ui.lights.displayName
 import mp.android.candelum.ui.modes.ModesScreen
+import mp.android.candelum.ui.pairing.PairingScreen
+import mp.android.candelum.ui.pairing.PairingViewModel
 import mp.android.candelum.ui.settings.SettingsScreen
 
 @Composable
@@ -54,6 +58,10 @@ fun CandelumApp(viewModel: AppViewModel) {
     var assigning by remember { mutableStateOf<Light?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var showSelector by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!viewModel.mqttSettings.value.isConfigured) navController.navigate(Routes.PAIRING)
+    }
 
     Scaffold(
         topBar = {
@@ -137,8 +145,25 @@ fun CandelumApp(viewModel: AppViewModel) {
                     current = mqttSettings,
                     connection = connection,
                     onSave = viewModel::saveBroker,
+                    onPair = { navController.navigate(Routes.PAIRING) },
                     onDisconnect = viewModel::disconnect,
                     onBack = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.PAIRING) {
+                val vm: PairingViewModel = viewModel(factory = PairingViewModel.Factory)
+                val hubs by vm.hubs.collectAsState()
+                val state by vm.state.collectAsState()
+                PairingScreen(
+                    hubs = hubs,
+                    state = state,
+                    onPair = vm::pair,
+                    onBack = { navController.popBackStack() },
+                    onDone = {
+                        navController.navigate(MainTab.Control.route) {
+                            popUpTo(Routes.PAIRING) { inclusive = true }
+                        }
+                    },
                 )
             }
             composable(Routes.MANAGE_ROOMS) {
