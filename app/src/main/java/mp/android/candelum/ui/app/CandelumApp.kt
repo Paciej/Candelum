@@ -1,12 +1,6 @@
 package mp.android.candelum.ui.app
 
-import android.util.Log
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +27,6 @@ import mp.android.candelum.ui.home.AssignRoomSheet
 import mp.android.candelum.ui.home.HomeOverviewScreen
 import mp.android.candelum.ui.home.RoomScreen
 import mp.android.candelum.ui.lights.LightDetailScreen
-import mp.android.candelum.ui.lights.LightsScreen
 import mp.android.candelum.ui.lights.displayName
 import mp.android.candelum.ui.modes.ModesScreen
 import mp.android.candelum.ui.pairing.PairingScreen

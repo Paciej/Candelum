@@ -9,7 +9,6 @@ import mp.android.candelum.hub.HubApi
 import mp.android.candelum.hub.HubDiscovery
 import mp.android.candelum.mqtt.CandelumTopics
 import mp.android.candelum.mqtt.MqttConnection
-import mp.android.candelum.mqtt.MqttSettings
 import mp.android.candelum.settings.SettingsRepository
 
 class AppContainer(context: Context) {
