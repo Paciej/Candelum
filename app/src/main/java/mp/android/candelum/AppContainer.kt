@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import mp.android.candelum.home.HomeRepository
+import mp.android.candelum.hub.DeviceAccounts
 import mp.android.candelum.hub.HubApi
 import mp.android.candelum.hub.HubDiscovery
 import mp.android.candelum.mqtt.CandelumTopics
@@ -23,4 +24,5 @@ class AppContainer(context: Context) {
     val scope: CoroutineScope get() = appScope
     val hubApi = HubApi()
     val hubDiscovery = HubDiscovery(context.applicationContext)
+    val deviceAccounts = DeviceAccounts(settings, hubApi)
 }
