@@ -59,7 +59,7 @@ class PairingViewModel(
                     HubException.Kind.InvalidCode -> "Invalid or expired code. Check the hub log for the current one."
                     HubException.Kind.Locked -> "Too many attempts. Wait a minute and use the new code."
                     HubException.Kind.Unreachable -> "Cannot reach the hub at ${hub.host}:${hub.apiPort}."
-                    HubException.Kind.Server -> "Hub error. Check its log."
+                    else -> "Hub error. Check its log"
                 })
             }
         }
