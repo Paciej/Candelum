@@ -12,7 +12,7 @@ data class ProvisioningPayload(
 ) {
     // The firmware rejects the payload unless every field is filled in.
     val isComplete: Boolean
-        get() = ssid.isNotBlank() && wifiPassword.isNotBlank() && host.isNotBlank() &&
+        get() = ssid.isNotBlank() && host.isNotBlank() &&
                 port in 1..65535 && user.isNotBlank() && mqttPassword.isNotBlank()
 
     fun toJson(): String = JSONObject()
