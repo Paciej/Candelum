@@ -57,6 +57,15 @@ class SettingsRepository(private val context: Context) {
         _hub.value = hub
     }
 
+    suspend fun clearPairing() {
+        context.store.edit {
+            it.remove(hostKey); it.remove(portKey); it.remove(userKey); it.remove(passKey)
+            it.remove(hubHostKey); it.remove(hubPortKey)
+        }
+        _mqtt.value = MqttSettings()
+        _hub.value = null
+    }
+
     suspend fun saveMqtt(settings: MqttSettings) {
         context.store.edit {
             it[hostKey] = settings.host.trim()
