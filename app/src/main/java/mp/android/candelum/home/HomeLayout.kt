@@ -36,6 +36,10 @@ data class HomeLayout(
     fun renameDevice(deviceId: String, name: String) =
         bumped(devices = devices.map { if (it.id == deviceId) it.copy(name = name) else it })
 
+    fun removeDevice(deviceId: String) =
+        if (devices.none { it.id == deviceId }) this
+        else bumped(devices = devices.filterNot { it.id == deviceId })
+
     companion object {
         val EMPTY = HomeLayout(version = 0, rooms = emptyList(), devices = emptyList())
     }
