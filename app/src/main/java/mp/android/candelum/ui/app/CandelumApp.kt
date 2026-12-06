@@ -23,6 +23,8 @@ import mp.android.candelum.home.toTarget
 import mp.android.candelum.light.Light
 import mp.android.candelum.light.LightCommand
 import mp.android.candelum.light.LightTarget
+import mp.android.candelum.ui.addlight.AddLightRoute
+import mp.android.candelum.ui.addlight.AddLightViewModel
 import mp.android.candelum.ui.home.AssignRoomSheet
 import mp.android.candelum.ui.home.HomeOverviewScreen
 import mp.android.candelum.ui.home.RoomScreen
@@ -141,6 +143,15 @@ fun CandelumApp(viewModel: AppViewModel) {
                     onPair = { navController.navigate(Routes.PAIRING) },
                     onDisconnect = viewModel::disconnect,
                     onBack = { navController.popBackStack() },
+                    onAddLight = { navController.navigate(Routes.ADD_LIGHT)}
+                )
+            }
+            composable(Routes.ADD_LIGHT) {
+                val vm: AddLightViewModel = viewModel(factory = AddLightViewModel.Factory)
+                AddLightRoute(
+                    vm = vm,
+                    onBack = { vm.cancel(); navController.popBackStack() },
+                    onDone = { navController.popBackStack() },
                 )
             }
             composable(Routes.PAIRING) {

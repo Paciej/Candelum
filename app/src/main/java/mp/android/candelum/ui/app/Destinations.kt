@@ -17,5 +17,6 @@ object Routes {
     const val MANAGE_ROOMS = "manage_rooms"
     const val LIGHT= "light/{id}"
     const val PAIRING = "pairing"
+    const val ADD_LIGHT = "add_light"
     fun light(id: String) = "light/$id"
 }
