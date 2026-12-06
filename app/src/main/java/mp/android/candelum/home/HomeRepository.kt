@@ -89,6 +89,13 @@ class HomeRepository(
     }
 
     private fun onMessage(message: IncomingMessage) {
+        if (message.payload.isEmpty()) {
+            val parts = message.topic.split('/')
+            if (parts.size == 3 && parts[0] == "candelum" && parts[2] == "info") {
+                _lights.update { it - parts[1] }
+            }
+            return
+        }
         if (message.topic == LAYOUT_TOPIC) {
             onLayout(message.payload)
             return
