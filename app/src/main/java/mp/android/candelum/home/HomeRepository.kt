@@ -71,6 +71,12 @@ class HomeRepository(
         return ok
     }
 
+    fun removeLight(id: String): Boolean {
+        val ok = editLayout { it.removeDevice(id) }
+        if (ok) _lights.update { it - id }
+        return ok
+    }
+
     fun publishRoomConfig(lightId: String, roomId: String?) =
         mqtt.publish(CandelumTopics.roomConfig(lightId), roomId.orEmpty())
 
