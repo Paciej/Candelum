@@ -22,6 +22,7 @@ fun SettingsScreen(
     connection: ConnectionStatus,
     onSave: (MqttSettings) -> Unit,
     onPair: () -> Unit,
+    onOpenDevices: () -> Unit,
     onDisconnect: () -> Unit,
     onBack: () -> Unit,
     onAddLight: () -> Unit
@@ -48,6 +49,7 @@ fun SettingsScreen(
             Row(modifier = Modifier.padding(12.dp)) {
                 Button(onClick = onAddLight) { Text("Add a light") }
                 Button(onClick = onPair) { Text("Pair with a hub") }
+                Button(onClick = onOpenDevices) { Text("Rooms, lights and phones") }
             }
             Text("Or enter the broker details manually:", style = MaterialTheme.typography.bodySmall)
             Text("MQTT broker", style = MaterialTheme.typography.titleMedium)
