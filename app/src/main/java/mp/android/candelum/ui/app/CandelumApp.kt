@@ -25,6 +25,8 @@ import mp.android.candelum.light.LightCommand
 import mp.android.candelum.light.LightTarget
 import mp.android.candelum.ui.addlight.AddLightRoute
 import mp.android.candelum.ui.addlight.AddLightViewModel
+import mp.android.candelum.ui.devices.DevicesScreen
+import mp.android.candelum.ui.devices.DevicesViewModel
 import mp.android.candelum.ui.home.AssignRoomSheet
 import mp.android.candelum.ui.home.HomeOverviewScreen
 import mp.android.candelum.ui.home.RoomScreen
@@ -143,9 +145,21 @@ fun CandelumApp(viewModel: AppViewModel) {
                     connection = connection,
                     onSave = viewModel::saveBroker,
                     onPair = { navController.navigate(Routes.PAIRING) },
+                    onOpenDevices = {navController.navigate(Routes.DEVICES)},
                     onDisconnect = viewModel::disconnect,
                     onBack = { navController.popBackStack() },
                     onAddLight = { navController.navigate(Routes.addLight())}
+                )
+            }
+            composable(Routes.DEVICES) {
+                val vm: DevicesViewModel = viewModel(factory = DevicesViewModel.Factory)
+                DevicesScreen(
+                    vm = vm,
+                    onBack = { navController.popBackStack() },
+                    onManageRooms = { navController.navigate(Routes.MANAGE_ROOMS) },
+                    onSelfRevoked = {
+                        navController.navigate(Routes.PAIRING) { popUpTo(MainTab.Control.route) }
+                    },
                 )
             }
             composable(
