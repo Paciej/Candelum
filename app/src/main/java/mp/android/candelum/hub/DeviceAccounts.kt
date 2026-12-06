@@ -16,6 +16,16 @@ class DeviceAccounts(
         return api.removeDevice(hub, auth, deviceId)
     }
 
+    suspend fun listLights(): List<HubDevice> { val (hub, auth) = session(); return api.listDevices(hub, auth) }
+    suspend fun listPhones(): List<HubApp> { val (hub, auth) = session(); return api.listApps(hub, auth) }
+    suspend fun revokePhone(username: String) { val (hub, auth) = session(); api.removeApp(hub, auth, username) }
+
+    suspend fun revokeThisPhone() {
+        val (hub, auth) = session()
+        api.removeApp(hub, auth, "me")
+        settings.clearPairing()
+    }
+
     private fun session() : Pair<HubEndpoint, Pair<String, String>> {
         val hub = settings.hub.value ?: throw HubException(HubException.Kind.NotPaired)
         val mqtt = settings.mqtt.value
