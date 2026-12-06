@@ -12,17 +12,17 @@ import java.net.URL
 class HubException(val kind: Kind, message: String? = null) : Exception(message) {
     enum class Kind { InvalidCode, Locked, Unreachable, Server, Unauthorized, BadRequest, NotPaired }
 }
-
 data class PairResult(val host: String, val mqttPort: Int, val username: String, val password: String)
+data class HubDevice(val id: String, val created: Long)
+data class HubApp(val username: String, val name: String, val created: Long, val isSelf: Boolean)
+data class DeviceCredentials(val host: String, val port: Int, val username: String, val password: String) {
+    override fun toString() = "DeviceCredentials(host=$host, port=$port, username=$username, password=***)"
+}
 
 private fun deviceError(status: Int) = when (status) {
     400 -> HubException(HubException.Kind.BadRequest, "Invalid device id")
     401 -> HubException(HubException.Kind.Unauthorized, "App account rejected by the hub")
     else -> HubException(HubException.Kind.Server, "HTTP $status")
-}
-
-data class DeviceCredentials(val host: String, val port: Int, val username: String, val password: String) {
-    override fun toString() = "DeviceCredentials(host=$host, port=$port, username=$username, password=***)"
 }
 
 class HubApi {
@@ -109,6 +109,32 @@ class HubApi {
     suspend fun removeDevice(hub: HubEndpoint, auth: Pair<String, String>, deviceId: String) =
         withContext(Dispatchers.IO) {
             val (status, _) = request(hub, "DELETE", "/v1/devices/$deviceId", null, auth)
+            if (status != 200) throw deviceError(status)
+        }
+
+    suspend fun listDevices(hub: HubEndpoint, auth: Pair<String, String>): List<HubDevice> =
+        withContext(Dispatchers.IO) {
+            val (status, text) = request(hub, "GET", "/v1/devices", null, auth)
+            if (status != 200) throw deviceError(status)
+            val arr = JSONObject(text).getJSONArray("devices")
+            List(arr.length()) { i -> arr.getJSONObject(i).let { HubDevice(it.getString("id"), it.getLong("created")) } }
+        }
+
+    suspend fun listApps(hub: HubEndpoint, auth: Pair<String, String>): List<HubApp> =
+        withContext(Dispatchers.IO) {
+            val (status, text) = request(hub, "GET", "/v1/apps", null, auth)
+            if (status != 200) throw deviceError(status)
+            val arr = JSONObject(text).getJSONArray("apps")
+            List(arr.length()) { i ->
+                arr.getJSONObject(i).let {
+                    HubApp(it.getString("username"), it.optString("name"), it.getLong("created"), it.getBoolean("self"))
+                }
+            }
+        }
+
+    suspend fun removeApp(hub: HubEndpoint, auth: Pair<String, String>, target: String) =
+        withContext(Dispatchers.IO) {
+            val (status, _) = request(hub, "DELETE", "/v1/apps/$target", null, auth)
             if (status != 200) throw deviceError(status)
         }
 }
