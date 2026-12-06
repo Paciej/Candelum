@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -29,6 +33,7 @@ fun HomeOverviewScreen(
     names: Map<String, String>,
     onOpenLight: (Light) -> Unit,
     onLightPower: (Light, Boolean) -> Unit,
+    onAddLight: (String) -> Unit,
     onAssign: (Light) -> Unit,
     onHomePower: (Boolean) -> Unit,
     onManageRooms: () -> Unit,
@@ -65,7 +70,16 @@ fun HomeOverviewScreen(
         overview.rooms.forEach { entry ->
             item(key = "room-${entry.room.id}") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(entry.room.name, style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(entry.room.name, style = MaterialTheme.typography.titleMedium)
+                        IconButton(onClick = { onAddLight(entry.room.id) }) {
+                            Icon(Icons.Default.Add, contentDescription = "Add light to ${entry.room.name}")
+                        }
+                    }
                     if (entry.lights.isEmpty()) {
                         Text("No lights in this room", style = MaterialTheme.typography.bodySmall)
                     } else {

@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -33,6 +37,7 @@ fun RoomScreen(
     names: Map<String, String>,
     onOpenLight: (Light) -> Unit,
     onLightPower: (Light, Boolean) -> Unit,
+    onAddLight: () -> Unit,
     onAssign: (Light) -> Unit,
     onRoomPower: (Boolean) -> Unit,
     onRoomBrightness: (Int) -> Unit,
@@ -50,7 +55,10 @@ fun RoomScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text("Room lights", style = MaterialTheme.typography.titleMedium)
-            Switch(checked = anyOn, onCheckedChange = onRoomPower)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onAddLight) { Icon(Icons.Default.Add, contentDescription = "Add light") }
+                Switch(checked = anyOn, onCheckedChange = onRoomPower)
+            }
         }
         if (dimmable.isNotEmpty()) {
             Slider(

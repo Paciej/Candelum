@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -33,7 +34,7 @@ sealed interface AddLightStep {
     data class Connecting(val name: String) : AddLightStep
     data class WifiForm(val light: BleLight, val id: String) : AddLightStep
     data class Sending(val message: String) : AddLightStep
-    data class Success(val id: String) : AddLightStep
+    data class Success(val id: String, val assigned: Boolean = false) : AddLightStep
     data class Failed(val message: String) : AddLightStep
 }
 
@@ -42,6 +43,7 @@ class AddLightViewModel(
     private val scanner: BleScanner,
     private val accounts: DeviceAccounts,
     private val home: HomeRepository,
+    private val roomId: String?
 ) : ViewModel() {
     private val tag = "AddLight"
     private val idRegex = Regex("^[0-9a-f]{12}$")
@@ -101,10 +103,15 @@ class AddLightViewModel(
                 val wasOnline = home.lights.value[form.id]?.online == true
                 if (wasOnline) withTimeoutOrNull(15_000) { home.lights.first { it[form.id]?.online != true } }
                 val joined = withTimeoutOrNull(60_000) { home.lights.first { it[form.id]?.online == true } }
-                _step.value = if (joined != null) AddLightStep.Success(form.id) else AddLightStep.Failed(
-                    "The light did not connect. Check the Wi-Fi name and password. " +
-                            "It returns to Bluetooth mode on its own, then you can try again."
-                )
+                if (joined != null) {
+                    val assigned = roomId?.let { home.assignLight(form.id, it) } ?: false
+                    _step.value = AddLightStep.Success(form.id, assigned)
+                } else {
+                    _step.value = AddLightStep.Failed(
+                        "The light did not connect. Check the Wi-Fi name and password. " +
+                                "It returns to Bluetooth mode on its own, then you can try again."
+                    )
+                }
             } catch (e: Exception) {
                 fail(e)
             }
@@ -148,7 +155,8 @@ class AddLightViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as CandelumApp
-                AddLightViewModel(app, app.container.bleScanner, app.container.deviceAccounts, app.container.home)
+                val room = createSavedStateHandle().get<String>("room")
+                AddLightViewModel(app, app.container.bleScanner, app.container.deviceAccounts, app.container.home, room)
             }
         }
     }

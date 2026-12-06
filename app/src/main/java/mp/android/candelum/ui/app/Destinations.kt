@@ -18,5 +18,7 @@ object Routes {
     const val LIGHT= "light/{id}"
     const val PAIRING = "pairing"
     const val ADD_LIGHT = "add_light"
+    const val DEVICES = "devices"
     fun light(id: String) = "light/$id"
+    fun addLight(roomId: String? = null) = if (roomId == null) "add_light" else "add_light?room=$roomId"
 }
