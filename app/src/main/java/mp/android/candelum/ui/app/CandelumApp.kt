@@ -97,6 +97,7 @@ fun CandelumApp(viewModel: AppViewModel) {
                         names = names,
                         onOpenLight = onOpen,
                         onLightPower = onPower,
+                        onAddLight = { id -> navController.navigate(Routes.addLight(id)) },
                         onAssign = { assigning = it },
                         onHomePower = { on -> viewModel.sendToScope(LightCommand.Power(on)) },
                         onManageRooms = { navController.navigate(Routes.MANAGE_ROOMS) },
@@ -107,6 +108,7 @@ fun CandelumApp(viewModel: AppViewModel) {
                         names = names,
                         onOpenLight = onOpen,
                         onLightPower = onPower,
+                        onAddLight = { navController.navigate(Routes.addLight((selected as? Scope.OfRoom)?.roomId)) },
                         onAssign = { assigning = it },
                         onRoomPower = { on -> viewModel.sendToScope(LightCommand.Power(on)) },
                         onRoomBrightness = { value -> viewModel.sendToScope(LightCommand.Brightness(value)) },
@@ -143,16 +145,15 @@ fun CandelumApp(viewModel: AppViewModel) {
                     onPair = { navController.navigate(Routes.PAIRING) },
                     onDisconnect = viewModel::disconnect,
                     onBack = { navController.popBackStack() },
-                    onAddLight = { navController.navigate(Routes.ADD_LIGHT)}
+                    onAddLight = { navController.navigate(Routes.addLight())}
                 )
             }
-            composable(Routes.ADD_LIGHT) {
+            composable(
+                Routes.ADD_LIGHT,
+                arguments = listOf(navArgument("room") { type = NavType.StringType; nullable = true; defaultValue = null })
+                ) {
                 val vm: AddLightViewModel = viewModel(factory = AddLightViewModel.Factory)
-                AddLightRoute(
-                    vm = vm,
-                    onBack = { vm.cancel(); navController.popBackStack() },
-                    onDone = { navController.popBackStack() },
-                )
+                AddLightRoute(vm = vm, onBack = { vm.cancel(); navController.popBackStack() }, onDone = { navController.popBackStack() })
             }
             composable(Routes.PAIRING) {
                 val vm: PairingViewModel = viewModel(factory = PairingViewModel.Factory)

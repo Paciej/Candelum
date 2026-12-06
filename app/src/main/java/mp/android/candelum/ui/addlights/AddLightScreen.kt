@@ -47,7 +47,7 @@ fun AddLightRoute(vm: AddLightViewModel, onBack: () -> Unit, onDone: () -> Unit)
                 is AddLightStep.Sending -> Busy(s.message)
                 is AddLightStep.Success -> {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("The light is connected. It now shows up as unassigned on the Home screen.")
+                    Text(if (s.assigned) "The light is connected and added to the room." else "The light is connected. It now shows up as unassigned on the Home screen.")
                     Button(onClick = onDone) { Text("Done") }
                 }
                 is AddLightStep.Failed -> {
