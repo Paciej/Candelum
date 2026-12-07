@@ -3,6 +3,7 @@ package mp.android.candelum.ble
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
@@ -45,6 +46,28 @@ class BleScanner(context: Context) {
             override fun onScanFailed(errorCode: Int) { close(BleException("Scan failed (code $errorCode)")) }
         }
         scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
+        awaitClose { runCatching { scanner.stopScan(callback) } }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun advertisements(): Flow<BleLight> = callbackFlow {
+        val scanner = adapter?.bluetoothLeScanner
+        if (scanner == null) {
+            close(BleException("Bluetooth is turned off"))
+            return@callbackFlow
+        }
+        fun emit(r: ScanResult) {
+            val name = r.scanRecord?.deviceName ?: r.device.name.orEmpty()
+            trySend(BleLight(r.device.address, name.ifBlank { r.device.address }, r.rssi, r.device))
+        }
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) = emit(result)
+            override fun onBatchScanResults(results: MutableList<ScanResult>) = results.forEach(::emit)
+            override fun onScanFailed(errorCode: Int) { close(BleException("Scan failed (code $errorCode)")) }
+        }
+        val filters = listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(BleUuids.SERVICE)).build())
+        val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        scanner.startScan(filters, settings, callback)
         awaitClose { runCatching { scanner.stopScan(callback) } }
     }
 }

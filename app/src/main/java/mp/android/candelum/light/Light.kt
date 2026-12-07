@@ -10,5 +10,6 @@ data class Light(
     val brightness: Int? = null,
     val mode: String? = null,
     val temperature: String? = null,
-    val messages: Map<String, String> = emptyMap()
+    val messages: Map<String, String> = emptyMap(),
+    val viaBle: Boolean = false
 )

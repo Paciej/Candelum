@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import mp.android.candelum.ble.BleLightManager
 import mp.android.candelum.ble.BleScanner
 import mp.android.candelum.home.HomeRepository
 import mp.android.candelum.hub.DeviceAccounts
@@ -21,10 +22,11 @@ class AppContainer(context: Context) {
         subscribeFilters = CandelumTopics.SUBSCRIPTIONS + HomeRepository.LAYOUT_TOPIC
     )
 
-    val home = HomeRepository(connection, appScope)
+    val bleScanner = BleScanner(context.applicationContext)
+    val bleLights = BleLightManager(context.applicationContext, bleScanner, appScope)
+    val home = HomeRepository(connection, bleLights, appScope)
     val scope: CoroutineScope get() = appScope
     val hubApi = HubApi()
     val hubDiscovery = HubDiscovery(context.applicationContext)
     val deviceAccounts = DeviceAccounts(settings, hubApi)
-    val bleScanner = BleScanner(context.applicationContext)
 }
