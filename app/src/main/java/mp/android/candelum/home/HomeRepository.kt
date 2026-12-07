@@ -9,45 +9,89 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import mp.android.candelum.ble.BleLightManager
 import mp.android.candelum.light.Light
 import mp.android.candelum.light.LightCommand
 import mp.android.candelum.light.LightTarget
 import mp.android.candelum.light.RgbColor
-import mp.android.candelum.mqtt.ConnectionStatus
-import mp.android.candelum.mqtt.IncomingMessage
-import mp.android.candelum.mqtt.MqttConnection
 import mp.android.candelum.mqtt.CandelumProtocol
 import mp.android.candelum.mqtt.CandelumTopics
+import mp.android.candelum.mqtt.ConnectionStatus
 import mp.android.candelum.mqtt.DeviceEvent
+import mp.android.candelum.mqtt.IncomingMessage
+import mp.android.candelum.mqtt.MqttConnection
 import java.util.UUID
 
 class HomeRepository(
     private val mqtt: MqttConnection,
-    scope: CoroutineScope,
+    private val ble: BleLightManager,
+    private val scope: CoroutineScope,
 ) {
-    private val _lights = MutableStateFlow<Map<String, Light>>(emptyMap())
-    val lights: StateFlow<Map<String, Light>> = _lights
+    private val rawLights = MutableStateFlow<Map<String, Light>>(emptyMap())
+
+    // MQTT state merged with BLE reachability: a light seen over BLE is online and viaBle.
+    val lights: StateFlow<Map<String, Light>> =
+        combine(rawLights, ble.reachable) { raw, bleIds ->
+            val merged = raw.mapValues { (id, l) ->
+                if (id in bleIds) l.copy(online = true, viaBle = true) else l.copy(viaBle = false)
+            }
+            merged + (bleIds - raw.keys).associateWith { Light(id = it, online = true, viaBle = true) }
+        }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     private val _layout = MutableStateFlow(HomeLayout.EMPTY)
     val layout: StateFlow<HomeLayout> = _layout
 
     val overview: StateFlow<HomeOverview> =
-        combine(_layout, _lights) { layout, lights -> buildOverview(layout, lights)}
+        combine(_layout, lights) { layout, lights -> buildOverview(layout, lights) }
             .stateIn(scope, SharingStarted.Eagerly, HomeOverview(emptyList(), emptyList()))
 
     val connectionStatus: StateFlow<ConnectionStatus> = mqtt.status
 
     init {
         scope.launch { mqtt.messages.collect { onMessage(it) } }
+        scope.launch { ble.events.collect { event -> applyEvent(event) } }
+        scope.launch { _layout.collect { l -> ble.setKnownIds(l.devices.map { it.id }.toSet()) } }
     }
 
     fun connect() = mqtt.connect()
     fun reconnect() = mqtt.reconnect()
     fun disconnect() = mqtt.disconnect()
+    fun startBle() = ble.start()
+    fun stopBle() = ble.stop()
 
     fun send(target: LightTarget, command: LightCommand) {
+        val bleIds = ble.reachable.value
+        val bleAllowedForGroups = command !is LightCommand.Mode
+        when (target) {
+            is LightTarget.Device ->
+                if (target.id in bleIds) sendBle(target.id, command) else sendMqtt(target, command)
+            is LightTarget.Room -> {
+                sendMqtt(target, command)
+                if (bleAllowedForGroups) {
+                    _layout.value.devices
+                        .filter { it.roomId == target.roomId && it.id in bleIds }
+                        .forEach { sendBle(it.id, command) }
+                }
+            }
+            LightTarget.All -> {
+                sendMqtt(target, command)
+                if (bleAllowedForGroups) bleIds.forEach { sendBle(it, command) }
+            }
+        }
+    }
+
+    private fun sendMqtt(target: LightTarget, command: LightCommand) {
         val message = CandelumProtocol.encode(target, command)
         mqtt.publish(message.topic, message.payload)
+    }
+
+    private fun sendBle(id: String, command: LightCommand) {
+        scope.launch {
+            ble.send(id, command).onFailure {
+                Log.w("HomeRepository", "BLE send to $id failed (${it.message}), falling back to MQTT")
+                sendMqtt(LightTarget.Device(id), command)
+            }
+        }
     }
 
     fun createRoom(name: String): String? {
@@ -73,7 +117,7 @@ class HomeRepository(
 
     fun removeLight(id: String): Boolean {
         val ok = editLayout { it.removeDevice(id) }
-        if (ok) _lights.update { it - id }
+        if (ok) rawLights.update { it - id }
         return ok
     }
 
@@ -92,7 +136,7 @@ class HomeRepository(
         if (message.payload.isEmpty()) {
             val parts = message.topic.split('/')
             if (parts.size == 3 && parts[0] == "candelum" && parts[2] == "info") {
-                _lights.update { it - parts[1] }
+                rawLights.update { it - parts[1] }
             }
             return
         }
@@ -101,7 +145,11 @@ class HomeRepository(
             return
         }
         val event = CandelumProtocol.decode(message.topic, message.payload) ?: return
-        _lights.update { current ->
+        applyEvent(event)
+    }
+
+    private fun applyEvent(event: DeviceEvent) {
+        rawLights.update { current ->
             val light = current[event.deviceId] ?: Light(id = event.deviceId)
             current + (event.deviceId to apply(light, event))
         }
@@ -110,8 +158,6 @@ class HomeRepository(
     private fun onLayout(payload: String) {
         val incoming = LayoutJson.parse(payload) ?: return
         _layout.update { current -> if (incoming.version >= current.version) incoming else current }
-        Log.d("HomeRepository", "Layout: ${_layout.value}")
-        Log.d("HomeRepository", "Overview: ${overview.value}")
     }
 
     private fun apply(light: Light, event: DeviceEvent): Light = when (event) {
@@ -134,7 +180,7 @@ class HomeRepository(
         else -> light
     }
 
-    companion object{
+    companion object {
         const val LAYOUT_TOPIC = "candelum/home/layout"
     }
 }
