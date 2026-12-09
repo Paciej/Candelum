@@ -7,6 +7,8 @@ import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,9 +29,20 @@ class BleLightManager(
     private val scanner: BleScanner,
     private val scope: CoroutineScope,
 ) {
+
+    private class Pending(val text: String, val done: CompletableDeferred<Result<Unit>>)
+
     private class Session(val id: String, val conn: BleLightConnection) {
-        val mutex = Mutex()
+        val lock = Any()
+        val pending = LinkedHashMap<String, Pending>()
+        val wake = Channel<Unit>(Channel.CONFLATED)
         @Volatile var lastUsed = SystemClock.elapsedRealtime()
+        var worker: Job? = null
+
+        fun failAll(error: Exception) {
+            val items = synchronized(lock) { pending.values.toList().also { pending.clear() } }
+            items.forEach { it.done.complete(Result.failure(error)) }
+        }
     }
 
     private val tag = "BleLights"
@@ -82,14 +95,25 @@ class BleLightManager(
 
     suspend fun send(id: String, command: LightCommand): Result<Unit> {
         val text = BleCommandEncoder.encode(command)
-            ?: return Result.failure(BleException("Command not supported over BLE"))
+        val key = text.substringBefore(':')
         var last: Exception = BleException("Unknown BLE error")
         repeat(2) {
             try {
                 val s = session(id)
-                s.mutex.withLock { s.conn.writeCommand(text) }
-                s.lastUsed = SystemClock.elapsedRealtime()
-                return Result.success(Unit)
+                val done = CompletableDeferred<Result<Unit>>()
+                synchronized(s.lock) {
+                    // A newer command of the same kind replaces the waiting one.
+                    s.pending.put(key, Pending(text, done))
+                        ?.done?.complete(Result.success(Unit))
+                }
+                s.wake.trySend(Unit)
+                val result = done.await()
+                if (result.isSuccess) {
+                    s.lastUsed = SystemClock.elapsedRealtime()
+                    return result
+                }
+                last = result.exceptionOrNull() as? Exception ?: last
+                sessions.remove(id)?.conn?.close()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -166,6 +190,29 @@ class BleLightManager(
         val s = Session(id, conn)
         sessions[id] = s
 
+        s.worker = scope.launch {
+            while (isActive) {
+                s.wake.receive()
+                while (true) {
+                    val item = synchronized(s.lock) {
+                        val e = s.pending.entries.firstOrNull() ?: return@synchronized null
+                        s.pending.remove(e.key)
+                    }
+                    if (item == null) break
+                    try {
+                        conn.writeCommand(item.text)
+                        item.done.complete(Result.success(Unit))
+                    } catch (e: CancellationException) {
+                        item.done.complete(Result.failure(BleException("Cancelled")))
+                        throw e
+                    } catch (e: Exception) {
+                        item.done.complete(Result.failure(e))
+                    }
+                    delay(MIN_INTERVAL_MS)
+                }
+            }
+        }
+
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             conn.notifications.collect { text ->
                 BleStatusParser.parse(id, text).forEach { _events.tryEmit(it) }
@@ -173,6 +220,8 @@ class BleLightManager(
         }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             conn.isClosed.first { it }
+            s.worker?.cancel()
+            s.failAll(BleDisconnectedException("Disconnected"))
             sessions.remove(id, s)
             refreshReachable()
         }
@@ -186,10 +235,10 @@ class BleLightManager(
         }
         refreshReachable()
     }
-
     companion object {
         private const val STALE_MS = 15_000L
         private const val RETRY_MS = 10_000L
+        private const val MIN_INTERVAL_MS = 250L
         private const val MAX_SESSIONS = 4
     }
 }
