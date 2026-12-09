@@ -124,7 +124,10 @@ class HomeRepository(
     fun renameLight(lightId: String, name: String): Boolean {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return false
-        return editLayout { it.renameDevice(lightId, trimmed) }
+        return editLayout { layout ->
+            if (layout.devices.any { it.id == lightId }) layout.renameDevice(lightId, trimmed)
+            else layout.assignDevice(lightId, null, trimmed)
+        }
     }
 
     fun removeLight(id: String): Boolean {
