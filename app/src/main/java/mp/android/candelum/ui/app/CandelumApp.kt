@@ -32,6 +32,8 @@ import mp.android.candelum.ui.home.HomeOverviewScreen
 import mp.android.candelum.ui.home.RoomScreen
 import mp.android.candelum.ui.lights.LightDetailScreen
 import mp.android.candelum.ui.lights.displayName
+import mp.android.candelum.ui.lights.LightActionsSheet
+import mp.android.candelum.ui.lights.RenameLightDialog
 import mp.android.candelum.ui.modes.ModesScreen
 import mp.android.candelum.ui.pairing.PairingScreen
 import mp.android.candelum.ui.pairing.PairingViewModel
@@ -53,6 +55,8 @@ fun CandelumApp(viewModel: AppViewModel) {
     val names by viewModel.names.collectAsState()
     val allLights by viewModel.lights.collectAsState()
     var assigning by remember { mutableStateOf<Light?>(null) }
+    var actionsFor by remember { mutableStateOf<Light?>(null) }
+    var renaming by remember { mutableStateOf<Light?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var showSelector by remember { mutableStateOf(false) }
 
@@ -100,7 +104,7 @@ fun CandelumApp(viewModel: AppViewModel) {
                         onOpenLight = onOpen,
                         onLightPower = onPower,
                         onAddLight = { id -> navController.navigate(Routes.addLight(id)) },
-                        onAssign = { assigning = it },
+                        onAssign = { actionsFor = it },
                         onHomePower = { on -> viewModel.sendToScope(LightCommand.Power(on)) },
                         onManageRooms = { navController.navigate(Routes.MANAGE_ROOMS) },
                     )
@@ -111,7 +115,7 @@ fun CandelumApp(viewModel: AppViewModel) {
                         onOpenLight = onOpen,
                         onLightPower = onPower,
                         onAddLight = { navController.navigate(Routes.addLight((selected as? Scope.OfRoom)?.roomId)) },
-                        onAssign = { assigning = it },
+                        onAssign = { actionsFor = it },
                         onRoomPower = { on -> viewModel.sendToScope(LightCommand.Power(on)) },
                         onRoomBrightness = { value -> viewModel.sendToScope(LightCommand.Brightness(value)) },
                     )
@@ -221,6 +225,27 @@ fun CandelumApp(viewModel: AppViewModel) {
             },
             onManageRooms = { assigning = null; navController.navigate(Routes.MANAGE_ROOMS) },
             onDismiss = { assigning = null },
+        )
+    }
+
+    actionsFor?.let { light ->
+        LightActionsSheet(
+            lightLabel = displayName(light.id, names),
+            onRename = { actionsFor = null; renaming = light },
+            onAssignRoom = { actionsFor = null; assigning = light },
+            onDismiss = { actionsFor = null },
+        )
+    }
+
+    renaming?.let { light ->
+        RenameLightDialog(
+            currentName = light.name!!,
+            onConfirm = { newName ->
+                val ok = viewModel.renameLight(light.id, newName)
+                error = if (ok) null else "Not connected to the broker - change not saved."
+                renaming = null
+            },
+            onDismiss = { renaming = null },
         )
     }
 }

@@ -72,6 +72,7 @@ class SettingsRepository(private val context: Context) {
             it[portKey] = settings.port
             it[userKey] = settings.username.trim()
             it[passKey] = settings.password
+            it[hubHostKey] = settings.host.trim()
         }
         _mqtt.value = settings.copy(host = settings.host.trim(), username = settings.username.trim())
     }

@@ -35,9 +35,9 @@ class AppViewModel(
     val overview = home.overview
     val lights = home.lights
 
-    val names: StateFlow<Map<String, String>> = home.layout
-        .map { layout -> layout.devices.associate { it.id to it.name } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    val names: StateFlow<Map<String, String>> = combine(home.layout, home.lights) { layout, lights ->
+        layout.devices.associate { it.id to it.name } + lights.mapValues { it.value.name }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap()) as StateFlow<Map<String, String>>
 
     val rooms: StateFlow<List<Room>> = home.layout
         .map { it.rooms }
@@ -75,7 +75,7 @@ class AppViewModel(
     fun send(target: LightTarget, command: LightCommand) = home.send(target, command)
     fun sendToScope(command: LightCommand) = home.send(selected.value.toTarget(), command)
     fun assignLight(lightId: String, roomId: String?): Boolean = home.assignLight(lightId, roomId)
-
+    fun renameLight(lightId: String, name: String): Boolean = home.renameLight(lightId, name)
     fun createRoom(name: String): Boolean = home.createRoom(name) != null
     fun renameRoom(id: String, name: String): Boolean = home.renameRoom(id, name)
     fun deleteRoom(id: String): Boolean = home.deleteRoom(id)
