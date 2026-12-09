@@ -48,7 +48,7 @@ object CandelumProtocol {
         }
     }
 
-    private fun encodeMode(command: LightCommand.Mode): String {
+    fun encodeMode(command: LightCommand.Mode): String {
         if (command.period == null && command.color == null) return command.name
         return JSONObject().apply {
             put("mode", command.name)

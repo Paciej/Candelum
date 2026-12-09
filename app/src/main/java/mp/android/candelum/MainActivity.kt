@@ -26,6 +26,17 @@ import mp.android.candelum.ui.app.CandelumApp
 import mp.android.candelum.ui.theme.CandelumTheme
 
 class MainActivity : ComponentActivity() {
+    private val container get() = (application as CandelumApp).container
+    override fun onStart() {
+        super.onStart()
+        container.home.startBle()
+    }
+
+    override fun onStop() {
+        container.home.stopBle()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
