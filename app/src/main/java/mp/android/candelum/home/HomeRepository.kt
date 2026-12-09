@@ -29,17 +29,21 @@ class HomeRepository(
 ) {
     private val rawLights = MutableStateFlow<Map<String, Light>>(emptyMap())
 
-    // MQTT state merged with BLE reachability: a light seen over BLE is online and viaBle.
-    val lights: StateFlow<Map<String, Light>> =
-        combine(rawLights, ble.reachable) { raw, bleIds ->
-            val merged = raw.mapValues { (id, l) ->
-                if (id in bleIds) l.copy(online = true, viaBle = true) else l.copy(viaBle = false)
-            }
-            merged + (bleIds - raw.keys).associateWith { Light(id = it, online = true, viaBle = true) }
-        }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
-
     private val _layout = MutableStateFlow(HomeLayout.EMPTY)
     val layout: StateFlow<HomeLayout> = _layout
+
+    val lights: StateFlow<Map<String, Light>> =
+        combine(rawLights, ble.reachable, _layout) { raw, bleIds, layout ->
+            val layoutNames = layout.devices.associate { it.id to it.name }
+            val merged = raw.mapValues { (id, l) ->
+                if (id in bleIds) l.copy(online = true, viaBle = true) else l.copy(viaBle = false)
+            } + (bleIds - raw.keys).associateWith { Light(id = it, online = true, viaBle = true) }
+
+            merged.mapValues { (id, l) ->
+                val custom = layoutNames[id]?.takeIf { it.isNotBlank() && it != id }
+                l.copy(name = custom ?: l.name ?: id)
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     val overview: StateFlow<HomeOverview> =
         combine(_layout, lights) { layout, lights -> buildOverview(layout, lights) }
@@ -61,21 +65,23 @@ class HomeRepository(
 
     fun send(target: LightTarget, command: LightCommand) {
         val bleIds = ble.reachable.value
-        val bleAllowedForGroups = command !is LightCommand.Mode
+        val devices = _layout.value.devices
+        val groupViaBle = BLE_GROUP_MODE || command !is LightCommand.Mode
         when (target) {
             is LightTarget.Device ->
                 if (target.id in bleIds) sendBle(target.id, command) else sendMqtt(target, command)
             is LightTarget.Room -> {
                 sendMqtt(target, command)
-                if (bleAllowedForGroups) {
-                    _layout.value.devices
-                        .filter { it.roomId == target.roomId && it.id in bleIds }
+                if (groupViaBle) {
+                    devices.filter { it.roomId == target.roomId && it.id in bleIds }
                         .forEach { sendBle(it.id, command) }
                 }
             }
             LightTarget.All -> {
                 sendMqtt(target, command)
-                if (bleAllowedForGroups) bleIds.forEach { sendBle(it, command) }
+                if (groupViaBle) {
+                    devices.filter { it.id in bleIds }.forEach { sendBle(it.id, command) }
+                }
             }
         }
     }
@@ -113,6 +119,12 @@ class HomeRepository(
         val ok = editLayout { it.assignDevice(lightId, roomId) }
         if (ok) publishRoomConfig(lightId, roomId)
         return ok
+    }
+
+    fun renameLight(lightId: String, name: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return false
+        return editLayout { it.renameDevice(lightId, trimmed) }
     }
 
     fun removeLight(id: String): Boolean {
@@ -182,5 +194,6 @@ class HomeRepository(
 
     companion object {
         const val LAYOUT_TOPIC = "candelum/home/layout"
+        private const val BLE_GROUP_MODE = true
     }
 }

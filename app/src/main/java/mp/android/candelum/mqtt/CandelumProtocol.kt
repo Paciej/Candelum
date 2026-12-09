@@ -15,6 +15,7 @@ sealed interface DeviceEvent {
     data class Info(
         override val deviceId: String,
         val firmware: String?,
+        val name: String?,
         val capabilities: LightCapabilities,
     ) : DeviceEvent
 
@@ -67,6 +68,7 @@ object CandelumProtocol {
         DeviceEvent.Info(
             deviceId = deviceId,
             firmware = json.optString("fw").ifEmpty { null },
+            name = json.optString("name").ifEmpty { null },
             capabilities = LightCapabilities(
                 color = caps?.optBoolean("color", false) ?: false,
                 brightness = caps?.optBoolean("brightness", false) ?: false,
