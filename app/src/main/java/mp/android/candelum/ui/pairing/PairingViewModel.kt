@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mp.android.candelum.CandelumApp
 import mp.android.candelum.home.HomeRepository
@@ -19,6 +20,8 @@ import mp.android.candelum.hub.HubApi
 import mp.android.candelum.hub.HubDiscovery
 import mp.android.candelum.hub.HubEndpoint
 import mp.android.candelum.hub.HubException
+import mp.android.candelum.hub.Tls
+import mp.android.candelum.hub.userMessage
 import mp.android.candelum.mqtt.MqttSettings
 import mp.android.candelum.settings.SettingsRepository
 
@@ -26,6 +29,8 @@ data class PairingState(
     val busy: Boolean = false,
     val error: String? = null,
     val done: Boolean = false,
+    val pinned: HubEndpoint? = null,
+    val fingerprint: String? = null
 )
 
 class PairingViewModel(
@@ -42,28 +47,44 @@ class PairingViewModel(
     private val _state = MutableStateFlow(PairingState())
     val state: StateFlow<PairingState> = _state
 
-    fun pair(hub: HubEndpoint, code: String) {
+    fun inspect(hub: HubEndpoint) {
         if (_state.value.busy) return
         _state.value = PairingState(busy = true)
         viewModelScope.launch {
             try {
+                val pem = api.fetchCa(hub)
+                _state.value = PairingState(pinned = hub.copy(caPem = pem), fingerprint = Tls.fingerprint(pem))
+            } catch (e: HubException) {
+                _state.value = PairingState(error = e.userMessage())
+            }
+        }
+    }
+
+    fun pair(code: String) {
+        val hub = _state.value.pinned ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
                 val result = api.pair(hub, code, Build.MODEL)
                 settings.savePairing(
-                    MqttSettings(result.host, result.mqttPort, result.username, result.password),
-                    hub,
+                    MqttSettings(result.host, result.mqttPort, result.username, result.password, hub.caPem),
+                    hub
                 )
                 home.reconnect()
                 _state.value = PairingState(done = true)
             } catch (e: HubException) {
-                _state.value = PairingState(error = when (e.kind) {
-                    HubException.Kind.InvalidCode -> "Invalid or expired code. Check the hub log for the current one."
-                    HubException.Kind.Locked -> "Too many attempts. Wait a minute and use the new code."
-                    HubException.Kind.Unreachable -> "Cannot reach the hub at ${hub.host}:${hub.apiPort}."
-                    else -> "Hub error. Check its log"
-                })
+                val message = when (e.kind) {
+                    HubException.Kind.InvalidCode -> "Invalid or expired code. Check the hub log for the current one"
+                    HubException.Kind.Locked -> "Too many attempts. Wait a minute and try again and use the new code"
+                    else -> e.userMessage()
+                }
+                _state.update { it.copy(busy = false, error = message) }
             }
         }
     }
+
+    fun restart() { _state.value = PairingState() }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

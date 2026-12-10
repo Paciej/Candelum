@@ -182,7 +182,9 @@ fun CandelumApp(viewModel: AppViewModel) {
                 PairingScreen(
                     hubs = hubs,
                     state = state,
+                    onInspect = vm::inspect,
                     onPair = vm::pair,
+                    onRestart = vm::restart,
                     onBack = { navController.popBackStack() },
                     onDone = {
                         navController.navigate(MainTab.Control.route) {
