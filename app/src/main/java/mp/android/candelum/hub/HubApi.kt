@@ -8,9 +8,12 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLException
 
 class HubException(val kind: Kind, message: String? = null) : Exception(message) {
-    enum class Kind { InvalidCode, Locked, Unreachable, Server, Unauthorized, BadRequest, NotPaired }
+    enum class Kind { InvalidCode, Locked, Unreachable, Server, Unauthorized, BadRequest, NotPaired, Untrusted }
 }
 data class PairResult(val host: String, val mqttPort: Int, val username: String, val password: String)
 data class HubDevice(val id: String, val created: Long)
@@ -52,10 +55,18 @@ class HubApi {
 
     private fun request(
         hub: HubEndpoint, method: String, path: String, body: String?,
-        auth: Pair<String, String>? = null
+        auth: Pair<String, String>? = null, anyCert: Boolean = false
     ): Pair<Int, String> {
+        val sslContext = when {
+            hub.caPem != null -> Tls.sslContext(hub.caPem)
+            anyCert -> Tls.trustAllContext()
+            else -> throw HubException(HubException.Kind.Untrusted, "Hub certificates is not pinned")
+        }
         val conn = try {
-            URL("http://${hub.host}:${hub.apiPort}$path").openConnection() as HttpURLConnection
+            (URL("https://${hub.host}:${hub.apiPort}$path").openConnection() as HttpsURLConnection).apply {
+                sslSocketFactory = sslContext.socketFactory
+                hostnameVerifier = HostnameVerifier { _, _ -> true }
+            }
         } catch (e: IOException) {
             throw HubException(HubException.Kind.Unreachable, e.message)
         }
@@ -64,8 +75,10 @@ class HubApi {
             conn.connectTimeout = 4_000
             conn.readTimeout = 8_000
             if (auth != null) {
-                val token = Base64.encodeToString("${auth.first}:${auth.second}".toByteArray(),
-                    Base64.NO_WRAP)
+                val token = Base64.encodeToString(
+                    "${auth.first}:${auth.second}".toByteArray(),
+                    Base64.NO_WRAP
+                )
                 conn.setRequestProperty("Authorization", "Basic $token")
             }
             if (body != null) {
@@ -78,6 +91,8 @@ class HubApi {
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             Log.d(tag, "$method $path -> $status")
             return status to text
+        } catch (e: SSLException) {
+            throw HubException(HubException.Kind.Untrusted, e.message)
         } catch (e: IOException) {
             throw HubException(HubException.Kind.Unreachable, e.message)
         } finally {
@@ -137,4 +152,16 @@ class HubApi {
             val (status, _) = request(hub, "DELETE", "/v1/apps/$target", null, auth)
             if (status != 200) throw deviceError(status)
         }
+
+    suspend fun fetchCa(hub: HubEndpoint): String = withContext(Dispatchers.IO) {
+        val (status, text) = request(hub.copy(caPem = null), "GET", "/v1/ca", null, anyCert = true)
+        if (status != 200) throw HubException(HubException.Kind.Server, "HTTP $status")
+        try {
+            val pem = JSONObject(text).getString("ca")
+            Tls.parseCa(pem)
+            pem
+        } catch (e: Exception) {
+            throw HubException(HubException.Kind.Server, "Invalid CA from the hub")
+        }
+    }
 }
