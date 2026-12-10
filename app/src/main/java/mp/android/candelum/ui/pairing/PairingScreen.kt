@@ -44,48 +44,88 @@ fun PairingScreen(
     val manualHub = parseManual(manual)
     val target = manualHub ?: selected ?: hubs.singleOrNull()
     val digits = code.filter(Char::isDigit)
+    val pinned = state.pinned
 
     Column(modifier = Modifier.fillMaxSize()) {
-        val pinned = state.pinned
-        if (pinned == null) {
-            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(
-                enabled = target != null && !state.busy,
-                onClick = { target?.let(onInspect) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (state.busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("Connect")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-        } else {
-            Text("Verify the hub", style = MaterialTheme.typography.titleMedium)
-            Text("The fingerprint below must match the one in the hub log:")
-            Text(
-                state.fingerprint.orEmpty().split(":").chunked(8).joinToString("\n") { it.joinToString(":") },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                "journalctl -u candelum-manager | grep fingerprint",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            OutlinedTextField(
-                value = code,
-                onValueChange = { code = it.filter { c -> c.isDigit() || c == '-' }.take(9) },
-                label = { Text("Pairing code (from the hub log)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(
-                enabled = digits.length == 8 && !state.busy,
-                onClick = { onPair(digits) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (state.busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Text("The fingerprints match - pair")
+            Text("Pair with a hub", style = MaterialTheme.typography.titleLarge)
+        }
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (pinned == null) {
+                Text("Hubs on your network", style = MaterialTheme.typography.titleMedium)
+                if (hubs.isEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text("Searching...")
+                    }
+                }
+                hubs.forEach { hub ->
+                    val isSelected = target == hub && manualHub == null
+                    ListItem(
+                        modifier = Modifier.clickable { selected = hub; manual = "" },
+                        headlineContent = { Text("Candelum Hub") },
+                        supportingContent = { Text("${hub.host}:${hub.apiPort}") },
+                        trailingContent = {
+                            if (isSelected) Icon(Icons.Default.Check, contentDescription = "Selected")
+                        },
+                    )
+                }
+                OutlinedTextField(
+                    value = manual,
+                    onValueChange = { manual = it },
+                    label = { Text("Hub address (optional, e.g. 192.168.1.10)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Button(
+                    enabled = target != null && !state.busy,
+                    onClick = { target?.let(onInspect) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (state.busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Connect")
+                }
+            } else {
+                Text("Verify the hub", style = MaterialTheme.typography.titleMedium)
+                Text("The fingerprint below must match the one in the hub log:")
+                Text(
+                    state.fingerprint.orEmpty().split(":").chunked(8).joinToString("\n") { it.joinToString(":") },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    "journalctl -u candelum-manager | grep fingerprint",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.filter { c -> c.isDigit() || c == '-' }.take(9) },
+                    label = { Text("Pairing code (from the hub log)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Button(
+                    enabled = digits.length == 8 && !state.busy,
+                    onClick = { onPair(digits) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (state.busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("The fingerprints match - pair")
+                }
+                TextButton(onClick = onRestart) { Text("Choose another hub") }
             }
-            TextButton(onClick = onRestart) { Text("Choose another hub") }
         }
     }
 }

@@ -69,14 +69,14 @@ class PairingViewModel(
                 val result = api.pair(hub, code, Build.MODEL)
                 settings.savePairing(
                     MqttSettings(result.host, result.mqttPort, result.username, result.password, hub.caPem),
-                    hub
+                    hub,
                 )
                 home.reconnect()
                 _state.value = PairingState(done = true)
             } catch (e: HubException) {
                 val message = when (e.kind) {
-                    HubException.Kind.InvalidCode -> "Invalid or expired code. Check the hub log for the current one"
-                    HubException.Kind.Locked -> "Too many attempts. Wait a minute and try again and use the new code"
+                    HubException.Kind.InvalidCode -> "Invalid or expired code. Check the hub log for the current one."
+                    HubException.Kind.Locked -> "Too many attempts. Wait a minute and use the new code."
                     else -> e.userMessage()
                 }
                 _state.update { it.copy(busy = false, error = message) }
