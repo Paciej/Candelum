@@ -117,7 +117,9 @@ fun CandelumApp(viewModel: AppViewModel) {
                         onAddLight = { navController.navigate(Routes.addLight((selected as? Scope.OfRoom)?.roomId)) },
                         onAssign = { actionsFor = it },
                         onRoomPower = { on -> viewModel.sendToScope(LightCommand.Power(on)) },
-                        onRoomBrightness = { value -> viewModel.sendToScope(LightCommand.Brightness(value)) },
+                        onLightBrightness = { light, value ->
+                            viewModel.send(LightTarget.Device(light.id), LightCommand.Brightness(value))
+                        }
                     )
                 }
             }

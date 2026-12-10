@@ -29,8 +29,6 @@ import mp.android.candelum.ui.lights.LightTile
 import mp.android.candelum.ui.lights.displayName
 import kotlin.math.roundToInt
 
-private const val MAX_BRIGHTNESS = 255f
-
 @Composable
 fun RoomScreen(
     lights: List<Light>,
@@ -40,13 +38,11 @@ fun RoomScreen(
     onAddLight: () -> Unit,
     onAssign: (Light) -> Unit,
     onRoomPower: (Boolean) -> Unit,
-    onRoomBrightness: (Int) -> Unit,
+    onLightBrightness: (Light, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val anyOn = lights.any { it.online == true && it.power == true }
-    val dimmable = lights.filter { it.capabilities?.brightness == true }
-    val average = dimmable.mapNotNull { it.brightness }.let { if (it.isEmpty()) 0f else it.average().toFloat() }
-    var slider by remember(average.roundToInt()) { mutableFloatStateOf(average) }
+    val hasDimmable = lights.any { it.capabilities?.brightness == true }
 
     Column(modifier = modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
@@ -60,13 +56,8 @@ fun RoomScreen(
                 Switch(checked = anyOn, onCheckedChange = onRoomPower)
             }
         }
-        if (dimmable.isNotEmpty()) {
-            Slider(
-                value = slider,
-                onValueChange = { slider = it },
-                onValueChangeFinished = { onRoomBrightness(slider.roundToInt()) },
-                valueRange = 0f..MAX_BRIGHTNESS,
-            )
+        if (hasDimmable) {
+            RoomBrightnessSlider(lights = lights, onLightBrightness = onLightBrightness)
         }
         if (lights.isEmpty()) {
             Text("No lights in this room. Assign lights from the Home view.")
