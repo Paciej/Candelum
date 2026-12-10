@@ -2,6 +2,7 @@ package mp.android.candelum.mqtt
 
 import android.util.Log
 import com.hivemq.client.mqtt.MqttClient
+import com.hivemq.client.mqtt.MqttClientSslConfig
 import com.hivemq.client.mqtt.MqttGlobalPublishFilter
 import com.hivemq.client.mqtt.datatypes.MqttQos
 import com.hivemq.client.mqtt.mqtt3.Mqtt3AsyncClient
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import mp.android.candelum.hub.Tls
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -37,6 +39,7 @@ class MqttConnection(
             .identifier("candelum-app" + UUID.randomUUID())
             .serverHost(settings.host.ifBlank { "localhost" })
             .serverPort(settings.port)
+            .sslConfig(sslConfigFor(settings))
             .simpleAuth()
                 .username(settings.username)
                 .password(settings.password.toByteArray())
@@ -62,6 +65,14 @@ class MqttConnection(
             _messages.tryEmit(IncomingMessage(publish.topic.toString(), text))
         }
         return built
+    }
+
+    private fun sslConfigFor(s: MqttSettings): MqttClientSslConfig? {
+        val pem = s.caPem ?: return null
+        return MqttClientSslConfig.builder()
+            .trustManagerFactory(Tls.trustManagerFactory(pem))
+            .hostnameVerifier {_, _ -> true }
+            .build()
     }
 
     fun connect() {
