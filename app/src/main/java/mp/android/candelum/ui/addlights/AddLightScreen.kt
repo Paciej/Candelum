@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import mp.android.candelum.ble.BleLight
+import mp.android.candelum.settings.WifiCredentials
 
 @Composable
 fun AddLightRoute(vm: AddLightViewModel, onBack: () -> Unit, onDone: () -> Unit) {
@@ -43,7 +44,7 @@ fun AddLightRoute(vm: AddLightViewModel, onBack: () -> Unit, onDone: () -> Unit)
             when (val s = step) {
                 AddLightStep.Scanning -> ScanStep(vm)
                 is AddLightStep.Connecting -> Busy("Connecting to ${s.name}...")
-                is AddLightStep.WifiForm -> WifiForm(s, onSend = vm::provision)
+                is AddLightStep.WifiForm -> WifiForm(s, saved = vm.savedWifi(), onSend = vm::provision)
                 is AddLightStep.Sending -> Busy(s.message)
                 is AddLightStep.Success -> {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -121,10 +122,15 @@ private fun LightRow(light: BleLight, onClick: () -> Unit) {
 }
 
 @Composable
-private fun WifiForm(step: AddLightStep.WifiForm, onSend: (String, String) -> Unit) {
-    var ssid by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+private fun WifiForm(
+    step: AddLightStep.WifiForm,
+    saved: WifiCredentials?,
+    onSend: (String, String, Boolean) -> Unit,
+) {
+    var ssid by remember { mutableStateOf(saved?.ssid.orEmpty()) }
+    var password by remember { mutableStateOf(saved?.password.orEmpty()) }
     var visible by remember { mutableStateOf(false) }
+    var rememberWifi by remember { mutableStateOf(true) }
 
     Text("Wi-Fi for ${step.light.name}", style = MaterialTheme.typography.titleMedium)
     Text("ID: ${step.id}", style = MaterialTheme.typography.bodySmall)
@@ -149,9 +155,13 @@ private fun WifiForm(step: AddLightStep.WifiForm, onSend: (String, String) -> Un
             }
         },
     )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = rememberWifi, onCheckedChange = { rememberWifi = it })
+        Text("Remember this Wi-Fi on this phone (stored encrypted)")
+    }
     Button(
         enabled = ssid.isNotBlank(),
-        onClick = { onSend(ssid, password) },
+        onClick = { onSend(ssid, password, rememberWifi) },
         modifier = Modifier.fillMaxWidth(),
     ) { Text("Send to the light") }
 }

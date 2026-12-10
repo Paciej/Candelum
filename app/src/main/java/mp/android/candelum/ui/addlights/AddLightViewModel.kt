@@ -28,6 +28,8 @@ import mp.android.candelum.home.HomeRepository
 import mp.android.candelum.hub.DeviceAccounts
 import mp.android.candelum.hub.HubException
 import mp.android.candelum.hub.ProvisioningPayload
+import mp.android.candelum.settings.SettingsRepository
+import mp.android.candelum.settings.WifiCredentials
 
 sealed interface AddLightStep {
     data object Scanning : AddLightStep
@@ -43,6 +45,7 @@ class AddLightViewModel(
     private val scanner: BleScanner,
     private val accounts: DeviceAccounts,
     private val home: HomeRepository,
+    private val settings: SettingsRepository,
     private val roomId: String?
 ) : ViewModel() {
     private val tag = "AddLight"
@@ -83,7 +86,7 @@ class AddLightViewModel(
         }
     }
 
-    fun provision(ssid: String, wifiPassword: String) {
+    fun provision(ssid: String, wifiPassword: String, remember: Boolean) {
         val form = _step.value as? AddLightStep.WifiForm ?: return
         val c = connection ?: return
         job?.cancel()
@@ -105,6 +108,7 @@ class AddLightViewModel(
                 val joined = withTimeoutOrNull(60_000) { home.lights.first { it[form.id]?.online == true } }
                 if (joined != null) {
                     val assigned = roomId?.let { home.assignLight(form.id, it) } ?: false
+                    if (remember) settings.saveWifi(ssid.trim(), wifiPassword) else settings.forgetWifi()
                     _step.value = AddLightStep.Success(form.id, assigned)
                 } else {
                     _step.value = AddLightStep.Failed(
@@ -131,6 +135,8 @@ class AddLightViewModel(
         _step.value = AddLightStep.Scanning
     }
 
+    fun savedWifi(): WifiCredentials? = settings.wifi.value
+
     private fun fail(e: Exception) {
         Log.e(tag, "Failed: ${e.message}", e)
         closeConnection()
@@ -156,7 +162,7 @@ class AddLightViewModel(
             initializer {
                 val app = this[APPLICATION_KEY] as CandelumApp
                 val room = createSavedStateHandle().get<String>("room")
-                AddLightViewModel(app, app.container.bleScanner, app.container.deviceAccounts, app.container.home, room)
+                AddLightViewModel(app, app.container.bleScanner, app.container.deviceAccounts, app.container.home, app.container.settings, room)
             }
         }
     }
