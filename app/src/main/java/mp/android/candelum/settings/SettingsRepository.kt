@@ -1,6 +1,7 @@
 package mp.android.candelum.settings
 
 import android.content.Context
+import androidx.compose.material3.contentColorFor
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -11,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import mp.android.candelum.home.HomeLayout
+import mp.android.candelum.home.LayoutJson
 import mp.android.candelum.hub.HubEndpoint
 import mp.android.candelum.mqtt.MqttSettings
 
@@ -27,6 +30,7 @@ class SettingsRepository(private val context: Context) {
     private val caKey = stringPreferencesKey("hub_ca")
     private val wifiSsidKey = stringPreferencesKey("wifi_ssid")
     private val wifiPassKey = stringPreferencesKey("wifi_password")
+    private val layoutKey = stringPreferencesKey("home_layout")
 
     private val initial: Preferences = runBlocking(Dispatchers.IO) { context.store.data.first() }
 
@@ -38,6 +42,7 @@ class SettingsRepository(private val context: Context) {
 
     private val _wifi = MutableStateFlow(readWifi(initial))
     val wifi: StateFlow<WifiCredentials?> = _wifi
+
     private fun readMqtt(p: Preferences) = MqttSettings(
         host = p[hostKey].orEmpty(),
         port = p[portKey] ?: 1883,
@@ -56,6 +61,12 @@ class SettingsRepository(private val context: Context) {
         return WifiCredentials(ssid, SecretBox.decrypt(p[wifiPassKey].orEmpty()))
     }
 
+    fun cachedLayout(): HomeLayout = initial[layoutKey]?.let(LayoutJson::parse) ?: HomeLayout.EMPTY
+
+    suspend fun cacheLayout(layout: HomeLayout) {
+        context.store.edit { it[layoutKey] = LayoutJson.toJson(layout) }
+    }
+
     suspend fun savePairing(mqtt: MqttSettings, hub: HubEndpoint) {
         context.store.edit {
             it[hostKey] = mqtt.host
@@ -72,7 +83,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun clearPairing() {
         context.store.edit {
-            listOf(hostKey, portKey, userKey, passKey, hubHostKey, hubPortKey, caKey).forEach { k -> it.remove(k) }
+            listOf(hostKey, portKey, userKey, passKey, hubHostKey, hubPortKey, caKey, layoutKey).forEach { k -> it.remove(k) }
         }
         _mqtt.value = MqttSettings()
         _hub.value = null

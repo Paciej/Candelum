@@ -20,16 +20,18 @@ import mp.android.candelum.mqtt.ConnectionStatus
 import mp.android.candelum.mqtt.DeviceEvent
 import mp.android.candelum.mqtt.IncomingMessage
 import mp.android.candelum.mqtt.MqttConnection
+import mp.android.candelum.settings.SettingsRepository
 import java.util.UUID
 
 class HomeRepository(
     private val mqtt: MqttConnection,
     private val ble: BleLightManager,
+    private val settings: SettingsRepository,
     private val scope: CoroutineScope,
 ) {
     private val rawLights = MutableStateFlow<Map<String, Light>>(emptyMap())
 
-    private val _layout = MutableStateFlow(HomeLayout.EMPTY)
+    private val _layout = MutableStateFlow(settings.cachedLayout())
     val layout: StateFlow<HomeLayout> = _layout
 
     val lights: StateFlow<Map<String, Light>> =
@@ -39,7 +41,8 @@ class HomeRepository(
                 if (id in bleIds) l.copy(online = true, viaBle = true) else l.copy(viaBle = false)
             } + (bleIds - raw.keys).associateWith { Light(id = it, online = true, viaBle = true) }
 
-            merged.mapValues { (id, l) ->
+            val withLayout = merged + (layout.devices.map { it.id } - merged.keys).associateWith { Light(id = it, online = false)}
+            withLayout.mapValues { (id, l) ->
                 val custom = layoutNames[id]?.takeIf { it.isNotBlank() && it != id }
                 l.copy(name = custom ?: l.name ?: id)
             }
@@ -55,6 +58,7 @@ class HomeRepository(
         scope.launch { mqtt.messages.collect { onMessage(it) } }
         scope.launch { ble.events.collect { event -> applyEvent(event) } }
         scope.launch { _layout.collect { l -> ble.setKnownIds(l.devices.map { it.id }.toSet()) } }
+        scope.launch { _layout.collect { settings.cacheLayout(it) } }
     }
 
     fun connect() = mqtt.connect()
@@ -62,6 +66,11 @@ class HomeRepository(
     fun disconnect() = mqtt.disconnect()
     fun startBle() = ble.start()
     fun stopBle() = ble.stop()
+
+    fun forgetHome() {
+        _layout.value = HomeLayout.EMPTY
+        rawLights.value = emptyMap()
+    }
 
     fun send(target: LightTarget, command: LightCommand) {
         val bleIds = ble.reachable.value
