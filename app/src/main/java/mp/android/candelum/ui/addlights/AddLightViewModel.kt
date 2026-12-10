@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import mp.android.candelum.AppContainer
 import mp.android.candelum.CandelumApp
 import mp.android.candelum.ble.BleException
 import mp.android.candelum.ble.BleLight

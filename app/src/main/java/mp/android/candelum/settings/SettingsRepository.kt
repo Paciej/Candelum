@@ -1,7 +1,6 @@
 package mp.android.candelum.settings
 
 import android.content.Context
-import androidx.compose.material3.contentColorFor
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -54,22 +53,6 @@ class SettingsRepository(private val context: Context) {
     private fun readWifi(p: Preferences): WifiCredentials? {
         val ssid = p[wifiSsidKey] ?: return null
         return WifiCredentials(ssid, SecretBox.decrypt(p[wifiPassKey].orEmpty()))
-    }
-
-    private suspend fun read(): MqttSettings {
-        val p = context.store.data.first()
-        return MqttSettings(
-            host = p[hostKey].orEmpty(),
-            port = p[portKey] ?: 1883,
-            username = p[userKey].orEmpty(),
-            password = p[passKey].orEmpty(),
-        )
-    }
-
-    private suspend fun readHub(): HubEndpoint? {
-        val p = context.store.data.first()
-        val host = p[hubHostKey] ?: return null
-        return HubEndpoint(host, p[hubPortKey] ?: 8080)
     }
 
     suspend fun savePairing(mqtt: MqttSettings, hub: HubEndpoint) {

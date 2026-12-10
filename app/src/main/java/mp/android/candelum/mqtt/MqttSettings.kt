@@ -1,7 +1,5 @@
 package mp.android.candelum.mqtt
 
-import mp.android.candelum.BuildConfig
-
 data class MqttSettings(
     val host: String = "",
     val port: Int = 1883,
