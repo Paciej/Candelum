@@ -42,6 +42,7 @@ class SettingsRepository(private val context: Context) {
         host = p[hostKey].orEmpty(),
         port = p[portKey] ?: 1883,
         username = p[userKey].orEmpty(),
+        password = SecretBox.decrypt(p[passKey].orEmpty()),
         caPem = p[caKey]
     )
 
