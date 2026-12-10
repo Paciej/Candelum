@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import mp.android.candelum.hub.HubEndpoint
 import mp.android.candelum.mqtt.MqttSettings
 
+data class WifiCredentials(val ssid: String, val password: String)
 private val Context.store by preferencesDataStore("candelum_settings")
 
 class SettingsRepository(private val context: Context) {
@@ -25,6 +26,8 @@ class SettingsRepository(private val context: Context) {
     private val hubHostKey = stringPreferencesKey("hub_host")
     private val hubPortKey = intPreferencesKey("hub_api_key")
     private val caKey = stringPreferencesKey("hub_ca")
+    private val wifiSsidKey = stringPreferencesKey("wifi_ssid")
+    private val wifiPassKey = stringPreferencesKey("wifi_password")
 
     private val initial: Preferences = runBlocking(Dispatchers.IO) { context.store.data.first() }
 
@@ -34,6 +37,8 @@ class SettingsRepository(private val context: Context) {
     private val _hub = MutableStateFlow(readHub(initial))
     val hub: StateFlow<HubEndpoint?> = _hub
 
+    private val _wifi = MutableStateFlow(readWifi(initial))
+    val wifi: StateFlow<WifiCredentials?> = _wifi
     private fun readMqtt(p: Preferences) = MqttSettings(
         host = p[hostKey].orEmpty(),
         port = p[portKey] ?: 1883,
@@ -44,6 +49,11 @@ class SettingsRepository(private val context: Context) {
     private fun readHub(p: Preferences): HubEndpoint? {
         val host = p[hubHostKey] ?: return null
         return HubEndpoint(host, p[hubPortKey] ?: 8443, p[caKey])
+    }
+
+    private fun readWifi(p: Preferences): WifiCredentials? {
+        val ssid = p[wifiSsidKey] ?: return null
+        return WifiCredentials(ssid, SecretBox.decrypt(p[wifiPassKey].orEmpty()))
     }
 
     private suspend fun read(): MqttSettings {
@@ -67,7 +77,7 @@ class SettingsRepository(private val context: Context) {
             it[hostKey] = mqtt.host
             it[portKey] = mqtt.port
             it[userKey] = mqtt.username
-            it[passKey] = mqtt.password
+            it[passKey] = SecretBox.encrypt(mqtt.password)
             if (mqtt.caPem != null) it[caKey] = mqtt.caPem else it.remove(caKey)
             it[hubHostKey] = hub.host
             it[hubPortKey] = hub.apiPort
@@ -90,8 +100,22 @@ class SettingsRepository(private val context: Context) {
             it[hostKey] = clean.host
             it[portKey] = clean.port
             it[userKey] = clean.username
+            it[passKey] = SecretBox.encrypt(clean.password)
             if (clean.caPem != null) it[caKey] = clean.caPem else it.remove(caKey)
         }
         _mqtt.value = clean
+    }
+
+    suspend fun saveWifi(ssid: String, password: String) {
+        context.store.edit {
+            it[wifiSsidKey] = ssid
+            it[wifiPassKey] = SecretBox.encrypt(password)
+        }
+        _wifi.value = WifiCredentials(ssid, password)
+    }
+
+    suspend fun forgetWifi() {
+        context.store.edit { it.remove(wifiSsidKey); it.remove(wifiPassKey) }
+        _wifi.value = null
     }
 }
