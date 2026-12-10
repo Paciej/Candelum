@@ -54,6 +54,7 @@ fun SettingsScreen(
             Text("Or enter the broker details manually:", style = MaterialTheme.typography.bodySmall)
             Text("MQTT broker", style = MaterialTheme.typography.titleMedium)
             Text("Status: $connection", style = MaterialTheme.typography.bodyMedium)
+            Text(if (current.caPem != null) "Connection: encrypted" else "Connection not encrypted")
             OutlinedTextField(
                 value = host, onValueChange = { host = it }, label = { Text("Broker IP / host") },
                 singleLine = true, modifier = Modifier.fillMaxWidth(),

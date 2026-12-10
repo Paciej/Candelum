@@ -68,7 +68,7 @@ class AppViewModel(
 
     fun saveBroker(newSettings: MqttSettings) {
         viewModelScope.launch {
-            settings.saveMqtt(newSettings)
+            settings.saveMqtt(newSettings.copy(caPem = settings.mqtt.value.caPem))
             home.reconnect()
         }
     }

@@ -1,6 +1,8 @@
 package mp.android.candelum.settings
 
 import android.content.Context
+import androidx.compose.material3.contentColorFor
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -22,11 +24,27 @@ class SettingsRepository(private val context: Context) {
     private val passKey = stringPreferencesKey("mqtt_password")
     private val hubHostKey = stringPreferencesKey("hub_host")
     private val hubPortKey = intPreferencesKey("hub_api_key")
+    private val caKey = stringPreferencesKey("hub_ca")
 
-    private val _hub = MutableStateFlow(runBlocking(Dispatchers.IO) { readHub() })
-    val hub: StateFlow<HubEndpoint?> = _hub
-    private val _mqtt = MutableStateFlow(runBlocking(Dispatchers.IO) { read() })
+    private val initial: Preferences = runBlocking(Dispatchers.IO) { context.store.data.first() }
+
+    private val _mqtt = MutableStateFlow(readMqtt(initial))
     val mqtt: StateFlow<MqttSettings> = _mqtt
+
+    private val _hub = MutableStateFlow(readHub(initial))
+    val hub: StateFlow<HubEndpoint?> = _hub
+
+    private fun readMqtt(p: Preferences) = MqttSettings(
+        host = p[hostKey].orEmpty(),
+        port = p[portKey] ?: 1883,
+        username = p[userKey].orEmpty(),
+        caPem = p[caKey]
+    )
+
+    private fun readHub(p: Preferences): HubEndpoint? {
+        val host = p[hubHostKey] ?: return null
+        return HubEndpoint(host, p[hubPortKey] ?: 8443, p[caKey])
+    }
 
     private suspend fun read(): MqttSettings {
         val p = context.store.data.first()
@@ -50,6 +68,7 @@ class SettingsRepository(private val context: Context) {
             it[portKey] = mqtt.port
             it[userKey] = mqtt.username
             it[passKey] = mqtt.password
+            if (mqtt.caPem != null) it[caKey] = mqtt.caPem else it.remove(caKey)
             it[hubHostKey] = hub.host
             it[hubPortKey] = hub.apiPort
         }
@@ -59,21 +78,20 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun clearPairing() {
         context.store.edit {
-            it.remove(hostKey); it.remove(portKey); it.remove(userKey); it.remove(passKey)
-            it.remove(hubHostKey); it.remove(hubPortKey)
+            listOf(hostKey, portKey, userKey, passKey, hubHostKey, hubPortKey, caKey).forEach { k -> it.remove(k) }
         }
         _mqtt.value = MqttSettings()
         _hub.value = null
     }
 
     suspend fun saveMqtt(settings: MqttSettings) {
+        val clean = settings.copy(host = settings.host.trim(), username = settings.username.trim())
         context.store.edit {
-            it[hostKey] = settings.host.trim()
-            it[portKey] = settings.port
-            it[userKey] = settings.username.trim()
-            it[passKey] = settings.password
-            it[hubHostKey] = settings.host.trim()
+            it[hostKey] = clean.host
+            it[portKey] = clean.port
+            it[userKey] = clean.username
+            if (clean.caPem != null) it[caKey] = clean.caPem else it.remove(caKey)
         }
-        _mqtt.value = settings.copy(host = settings.host.trim(), username = settings.username.trim())
+        _mqtt.value = clean
     }
 }
