@@ -66,7 +66,6 @@ class BleLightManager(
 
     fun setKnownIds(ids: Set<String>) { knownIds.value = ids }
 
-    // Call after BLUETOOTH_SCAN / BLUETOOTH_CONNECT are granted.
     fun start() {
         if (scanJob?.isActive == true) return
         scanJob = scope.launch {
@@ -110,6 +109,7 @@ class BleLightManager(
                 val result = done.await()
                 if (result.isSuccess) {
                     s.lastUsed = SystemClock.elapsedRealtime()
+                    if (key == "retrywifi") forget(id)
                     return result
                 }
                 last = result.exceptionOrNull() as? Exception ?: last
@@ -132,6 +132,15 @@ class BleLightManager(
         seen.keys.forEach { addr -> if (isFresh(addr)) addressToId[addr]?.let(ids::add) }
         sessions.forEach { (id, s) -> if (!s.conn.isClosed.value) ids.add(id) }
         _reachable.value = ids
+    }
+
+    private fun forget(id: String) {
+        sessions.remove(id)?.conn?.close()
+        addressToId.entries.filter { it.value == id }.forEach {
+            seen.remove(it.key)
+            retryAfter[it.key] = SystemClock.elapsedRealtime() + 8_000L
+        }
+        refreshReachable()
     }
 
     private fun onAdvertisement(light: BleLight) {
@@ -205,6 +214,10 @@ class BleLightManager(
                     } catch (e: CancellationException) {
                         item.done.complete(Result.failure(BleException("Cancelled")))
                         throw e
+                    } catch (e: BleDisconnectedException) {
+                        item.done.complete(
+                            if (item.text.startsWith("retrywifi")) Result.success(Unit) else Result.failure(e)
+                        )
                     } catch (e: Exception) {
                         item.done.complete(Result.failure(e))
                     }

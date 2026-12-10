@@ -9,6 +9,7 @@ object BleCommandEncoder {
         is LightCommand.Color -> "color:${command.color.r},${command.color.g},${command.color.b}"
         is LightCommand.Brightness -> "brightness:${command.value}"
         is LightCommand.Mode -> "mode:" + CandelumProtocol.encodeMode(command)
+        is LightCommand.RetryWifi -> "retrywifi:true"
         LightCommand.Identify -> "identify:ON"
     }
 }

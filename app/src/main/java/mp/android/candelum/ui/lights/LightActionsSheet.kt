@@ -17,8 +17,10 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun LightActionsSheet(
     lightLabel: String,
+    showRetryWifi: Boolean,
     onRename: () -> Unit,
     onAssignRoom: () -> Unit,
+    onRetryWifi: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -35,6 +37,12 @@ fun LightActionsSheet(
             headlineContent = { Text("Assign to room") },
             modifier = Modifier.clickable(onClick = onAssignRoom),
         )
+        if (showRetryWifi) {
+            ListItem(
+                headlineContent = { Text("Retry Wi-Fi connection") },
+                modifier = Modifier.clickable(onClick = onRetryWifi)
+            )
+        }
         Spacer(Modifier.height(24.dp))
     }
 }

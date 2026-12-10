@@ -49,6 +49,11 @@ fun LightControls(
             }
         }
 
+        if (light.viaBle) {
+            Text("Connected over Bluetooth", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { send(LightCommand.RetryWifi) }) { Text("Retry Wi-Fi") }
+        }
+
         OutlinedButton(onClick = { send(LightCommand.Identify) }) { Text("Identify") }
     }
 }

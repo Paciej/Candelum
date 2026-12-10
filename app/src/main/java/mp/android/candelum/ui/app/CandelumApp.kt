@@ -231,8 +231,12 @@ fun CandelumApp(viewModel: AppViewModel) {
     actionsFor?.let { light ->
         LightActionsSheet(
             lightLabel = displayName(light.id, names),
+            showRetryWifi = light.viaBle,
             onRename = { actionsFor = null; renaming = light },
             onAssignRoom = { actionsFor = null; assigning = light },
+            onRetryWifi = {
+                viewModel.send(LightTarget.Device(light.id), LightCommand.RetryWifi)
+                actionsFor = null },
             onDismiss = { actionsFor = null },
         )
     }

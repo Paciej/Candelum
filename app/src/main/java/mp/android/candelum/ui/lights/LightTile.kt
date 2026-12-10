@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +44,7 @@ fun LightTile(
     onPowerChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val glow = light.glowColor(MaterialTheme.colorScheme.surfaceVariant)
+    val glow = light.glowColor(MaterialTheme.colorScheme.outlineVariant)
     val status = when {
         light.online != true -> "Offline"
         light.power == true -> "On"
@@ -51,21 +55,42 @@ fun LightTile(
             .alpha(if (light.online == true) 1f else 0.5f)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Box(modifier = Modifier.size(36.dp).background(glow, CircleShape))
-            Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(status, style = MaterialTheme.typography.bodySmall)
-                Switch(
-                    checked = light.power == true,
-                    onCheckedChange = onPowerChange,
-                    modifier = Modifier.scale(0.75f),
-                )
+        Column {
+            Box(modifier = Modifier.fillMaxSize().height(48.dp).background(glow), contentAlignment = Alignment.TopEnd) {
+                if (light.viaBle) {
+                    Box(modifier = Modifier.padding(8.dp)) { BleBadge() }
+                }
+            }
+            Column(modifier = Modifier.padding(12.dp)) {
+               Text(label, style = MaterialTheme.typography.titleSmall)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(status, style = MaterialTheme.typography.bodySmall)
+                    Switch(
+                        checked = light.power == true,
+                        onCheckedChange = onPowerChange,
+                        modifier = Modifier.scale(0.75f),
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun BleBadge() {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Text(
+            "BLE",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
     }
 }

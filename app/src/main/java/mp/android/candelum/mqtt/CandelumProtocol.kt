@@ -32,6 +32,7 @@ object CandelumProtocol {
             is LightCommand.Color -> "color" to command.color.toPayload()
             is LightCommand.Brightness -> "brightness" to command.value.toString()
             is LightCommand.Mode -> "mode" to encodeMode(command)
+            is LightCommand.RetryWifi -> "retrywifi" to "true"
             LightCommand.Identify -> "identify" to "ON"
         }
         return OutgoingMessage(CandelumTopics.command(target, suffix), payload)

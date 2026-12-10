@@ -14,4 +14,5 @@ sealed interface LightCommand {
         init { require(period == null || period > 0) {"Period must be positive"} }
     }
     data object Identify : LightCommand
+    data object RetryWifi : LightCommand
 }
