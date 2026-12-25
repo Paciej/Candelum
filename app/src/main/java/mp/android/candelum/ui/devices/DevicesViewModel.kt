@@ -59,6 +59,7 @@ class DevicesViewModel(
         if (app.isSelf) {
             accounts.revokeThisPhone()
             home.disconnect()
+            home.forgetHome()
             _ui.update { it.copy(selfRevoked = true) }
         } else {
             accounts.revokePhone(app.username)

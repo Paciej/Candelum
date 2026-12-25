@@ -24,7 +24,7 @@ class AppContainer(context: Context) {
 
     val bleScanner = BleScanner(context.applicationContext)
     val bleLights = BleLightManager(context.applicationContext, bleScanner, appScope)
-    val home = HomeRepository(connection, bleLights, appScope)
+    val home = HomeRepository(connection, bleLights, settings, appScope)
     val scope: CoroutineScope get() = appScope
     val hubApi = HubApi()
     val hubDiscovery = HubDiscovery(context.applicationContext)

@@ -71,6 +71,7 @@ class PairingViewModel(
                     MqttSettings(result.host, result.mqttPort, result.username, result.password, hub.caPem),
                     hub,
                 )
+                home.forgetHome()
                 home.reconnect()
                 _state.value = PairingState(done = true)
             } catch (e: HubException) {
