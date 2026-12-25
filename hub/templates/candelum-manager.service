@@ -1,0 +1,19 @@
+[Unit]
+Description=Candelum Manager (pairing and account service)
+After=network-online.target mosquitto.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/candelum-manager.env
+LoadCredential=server.key:/etc/candelum/tls/server.key
+ExecStart=/opt/candelum-manager/venv/bin/python /opt/candelum-manager/manager.py
+DynamicUser=yes
+StateDirectory=candelum-manager
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
