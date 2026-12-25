@@ -1,0 +1,13 @@
+# Managed by the Candelum Hub installer. Changes are overwritten on upgrade.
+per_listener_settings false
+allow_anonymous false
+
+plugin @DYNSEC_PLUGIN@
+plugin_opt_config_file @DYNSEC_FILE@
+
+@PLAIN_LISTENER@
+
+listener 8883
+cafile /etc/candelum/tls/ca.pem
+certfile /etc/candelum/tls/server.pem
+keyfile /etc/candelum/tls/server.key

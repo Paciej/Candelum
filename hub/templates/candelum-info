@@ -1,0 +1,6 @@
+#!/bin/sh
+# Prints what a user needs to pair a phone. Run with sudo.
+echo "Hub address:    $(hostname -I | awk '{print $1}')"
+echo "CA fingerprint: $(openssl x509 -in /etc/candelum/tls/ca.pem -noout -fingerprint -sha256 | cut -d= -f2)"
+echo "Latest pairing code (a new one is generated every 5 minutes):"
+journalctl -u candelum-manager --no-pager -n 300 | grep 'PAIRING CODE' | tail -1
