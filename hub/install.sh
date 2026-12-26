@@ -175,10 +175,74 @@ init_dynsec() {
   chmod 600 "$DYNSEC_FILE"
 }
 
+dump_broker_logs() {
+  echo "--- /var/log/mosquitto/mosquitto.log (last lines) ---" >&2
+  tail -n 15 /var/log/mosquitto/mosquitto.log >&2 2>/dev/null || true
+  echo "--- journalctl -u mosquitto (last lines) ---" >&2
+  journalctl -u mosquitto -n 10 --no-pager >&2 2>/dev/null || true
+  echo "--- AppArmor denials (if any) ---" >&2
+  journalctl -k --no-pager 2>/dev/null | grep -i 'apparmor.*denied.*mosquitto' | tail -n 5 >&2 || true
+}
+
+apparmor_profile() {
+  local f
+  for f in /etc/apparmor.d/mosquitto /etc/apparmor.d/usr.sbin.mosquitto; do
+    if [ -f "$f" ]; then
+      echo "$f"
+      return 0
+    fi
+  done
+  return 0
+}
+
+apparmor_local_file() {
+  local profile="$1" name
+  name="$(grep -oE '<local/[^>]+>' "$profile" | head -n 1 | sed -E 's/<local\/(.*)>/\1/' || true)"
+  [ -n "$name" ] || name="$(basename "$profile")"
+  echo "/etc/apparmor.d/local/$name"
+}
+
+# Ubuntu/Mint ship an AppArmor profile that only lets Mosquitto read /etc/mosquitto/*
+# and write mosquitto.db. Our certificates and the Dynamic Security file need explicit rules.
+configure_apparmor() {
+  command -v apparmor_parser >/dev/null 2>&1 || return 0
+  local profile local_file
+  profile="$(apparmor_profile)"
+  [ -n "$profile" ] || return 0
+  local_file="$(apparmor_local_file "$profile")"
+  log "Allowing Mosquitto to use Candelum files in AppArmor ($local_file)"
+  mkdir -p "$(dirname "$local_file")"
+  touch "$local_file"
+  sed -i '/# BEGIN candelum/,/# END candelum/d' "$local_file"
+  cat >> "$local_file" <<EOF
+# BEGIN candelum
+$TLS_DIR/ r,
+$TLS_DIR/* r,
+$DYNSEC_FILE* rwk,
+# END candelum
+EOF
+  apparmor_parser -r "$profile" || warn "could not reload the AppArmor profile $profile"
+}
+
+remove_apparmor_rules() {
+  command -v apparmor_parser >/dev/null 2>&1 || return 0
+  local profile local_file
+  profile="$(apparmor_profile)"
+  [ -n "$profile" ] || return 0
+  local_file="$(apparmor_local_file "$profile")"
+  if [ -f "$local_file" ]; then
+    sed -i '/# BEGIN candelum/,/# END candelum/d' "$local_file"
+    apparmor_parser -r "$profile" 2>/dev/null || true
+  fi
+}
+
 start_mosquitto() {
   log "Starting Mosquitto"
   systemctl enable mosquitto >/dev/null 2>&1 || true
-  systemctl restart mosquitto
+  if ! systemctl restart mosquitto; then
+    dump_broker_logs
+    die "Mosquitto failed to start (see the log lines above)"
+  fi
   local i
   for i in $(seq 1 30); do
     if [ -n "$(ss -H -ltn 'sport = :8883')" ] && [ -n "$(ss -H -ltn 'sport = :1883')" ]; then
@@ -186,7 +250,7 @@ start_mosquitto() {
     fi
     sleep 1
   done
-  journalctl -u mosquitto -n 30 --no-pager >&2 || true
+  dump_broker_logs
   die "Mosquitto is not listening on ports 1883 and 8883"
 }
 
@@ -281,6 +345,7 @@ do_uninstall() {
   systemctl disable --now candelum-manager 2>/dev/null || true
   rm -f "$UNIT_FILE" "$ENV_FILE" "$INFO_BIN" "$MOSQ_CONF"
   rm -rf "$OPT_DIR"
+  remove_apparmor_rules
   systemctl daemon-reload
   systemctl restart mosquitto 2>/dev/null || true
   if [ "$PURGE" -eq 1 ]; then
@@ -307,6 +372,7 @@ main() {
   load_or_create_secrets
   generate_certs
   render_mosquitto_conf
+  configure_apparmor
   init_dynsec
   start_mosquitto
   setup_roles
